@@ -9,7 +9,7 @@ const fmtDay = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(`${is
 const dayLabel = (iso: string) => fmtDay(iso, { weekday: "short", day: "numeric", month: "short" });
 const weekLabel = (s: DailySummary) => `${fmtDay(s.day, { day: "numeric", month: "short" })} – ${fmtDay(s.end_day, { day: "numeric", month: "short" })}`;
 
-export function SummaryCard({ base }: { base: string }) {
+export function SummaryCard({ base, dailyEnabled = true, weeklyEnabled = true }: { base: string; dailyEnabled?: boolean; weeklyEnabled?: boolean }) {
   const [period, setPeriod] = useState<Period>("day");
   const [selected, setSelected] = useState("current");
   const stored = useResource<DailySummary[]>(`${base}/summaries?period=${period}&limit=${period === "day" ? 14 : 8}`);
@@ -58,7 +58,10 @@ export function SummaryCard({ base }: { base: string }) {
           </div>
         </>
       )}
-      {stored.data?.length === 0 && (
+      {((period === "day" && !dailyEnabled) || (period === "week" && !weeklyEnabled)) && (
+        <p className="muted small">Automatic {period === "day" ? "daily summaries" : "weekly reports"} are switched off in Settings; nothing new is being saved.</p>
+      )}
+      {stored.data?.length === 0 && (period === "day" ? dailyEnabled : weeklyEnabled) && (
         <p className="muted small">
           {period === "day"
             ? "Past days are saved automatically after midnight."

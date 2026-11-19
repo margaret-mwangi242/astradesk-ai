@@ -2,7 +2,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, String, Text
+from sqlalchemy import Boolean, DateTime, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -41,6 +41,10 @@ class Workspace(Base):
         default="",
         server_default=""
     )
+
+    # Automatic report snapshots + alerts (live "so far" views are always available).
+    daily_summary_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    weekly_report_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

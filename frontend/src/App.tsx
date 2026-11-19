@@ -10,6 +10,7 @@ import { AssistantPage } from "./pages/AssistantPage";
 import { ChannelsPage } from "./pages/ChannelsPage";
 import { TeamPage } from "./pages/TeamPage";
 import { InvitePage } from "./pages/InvitePage";
+import { SettingsPage } from "./pages/SettingsPage";
 
 export default function App() {
   const { user, loading } = useAuth();
@@ -35,6 +36,7 @@ export default function App() {
         <Route path="assistant" element={<AssistantPage />} />
         <Route path="channels" element={<ChannelsPage />} />
         <Route path="team" element={<TeamPage />} />
+        <Route path="settings" element={<SettingsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

@@ -1,6 +1,6 @@
 # Implementation Progress
 
-_Last updated: 2026-11-19 (session 1). Branch `feature/milestone-1-core`: M1 = `ed7d4b5`, widget = `97fb36e`, team = `dc6b639`, live = `d489f01`, CSV = `3a2e157`, daily summary = `f3403a8`; weekly report (M4.2) is uncommitted._
+_Last updated: 2026-11-19 (session 1). Branch `feature/milestone-1-core`: M1 = `ed7d4b5`, widget = `97fb36e`, team = `dc6b639`, live = `d489f01`, CSV = `3a2e157`, daily summary = `f3403a8`, weekly = `acfea8b`; business settings (M4.3) are uncommitted._
 
 ## Status: Milestone 1 complete and verified; Milestone 2 started
 A business owner can register, create one or more workspaces, build/approve a catalogue, configure the AI
@@ -12,7 +12,7 @@ assistant, run fictional customer conversations, and manage them in the unified 
 |---|---|
 | Config / security | `core/config.py` (settings), `core/security.py` (Argon2, JWT), `core/ratelimit.py` (login limiter) |
 | Models | `models/`: users, workspaces (+description), workspace_members, assistants (+tone, greeting, fallback, policies, auto-reply, handover keywords), products, product_variants, channels, contacts, conversations, messages, product_inquiries, notifications |
-| Migrations | `c816a8133d38` (original) -> `d6596bc77ad5` (catalogue/inbox/AI) -> `34284ce00441` (widget token) -> `58d7147afd0e` (invitations) -> `0103669504c9` (daily summaries) -> `553aacb59f27` (summary `period`, weekly) |
+| Migrations | `c816a8133d38` (original) -> `d6596bc77ad5` (catalogue/inbox/AI) -> `34284ce00441` (widget token) -> `58d7147afd0e` (invitations) -> `0103669504c9` (daily summaries) -> `553aacb59f27` (summary `period`, weekly) -> `df6183e487bd` (workspace report settings) |
 | Tenancy | `api/deps.py`: `CurrentUser`, `WorkspaceCtx`, `get_scoped`, role checks |
 | Routes (`/api/...`) | `auth`, `workspaces`, `workspaces/{id}/products` (+`/approve`, `/mock-import`), `/assistant`, `/channels`, `/conversations` (+`/simulate`, `/{id}/simulate`, `/{id}/messages`), `/insights`, `/notifications` |
 | AI | `services/ai/engine.py` (grounded planner), `services/ai/providers.py` (local default, optional Gemini) |
@@ -46,6 +46,15 @@ channels, disconnect/reconnect).
     The daily key `previous_day_new_conversations` was renamed `previous_period_new_conversations`.
   - Overview: Summary card with Daily/Weekly toggle and a per-day bar strip (single series, primary colour validated
     for contrast on both themes' card surfaces, hover/focus tooltip, screen-reader table).
+
+- DONE M4.3 Per-business settings:
+  - `workspaces.daily_summary_enabled` / `weekly_report_enabled` (default on). When off, the scheduler stores nothing and
+    sends no alert for that period; re-enabling catches up within the normal backfill window. Live "so far" views stay on.
+  - Timezone is validated against the IANA list on create and update (previously any string was accepted and silently
+    treated as UTC). Country and currency are fixed after creation (ignored if sent).
+  - Frontend Settings page: profile (name, description, timezone with suggestions), read-only country/currency, report
+    toggles, owner-only "Delete business" confirmed by typing the name. Members see it read-only (API returns 403).
+    Summary card notes when automatic saving is off; sidebar name refreshes after saving.
 
 ## Milestone 2 progress
 - DONE M2.1 Website chat widget (first real, non-mock channel):
@@ -126,7 +135,7 @@ channels, disconnect/reconnect).
 3. Open two dashboard tabs + the widget test page and watch messages appear live in a browser.
 4. Try a real CSV export (e.g. from Excel/Google Sheets) through the Import CSV dialog in a browser.
 5. After the first local midnight (and the first Monday), confirm the daily/weekly alerts appear for a real workspace.
-6. Look at the weekly bar strip in a browser (light + dark) - it has not been visually checked.
+6. Look at the weekly bar strip and the Settings page in a browser (light + dark) - not visually checked yet.
 7. Next candidate: M3 WhatsApp Cloud API adapter behind a feature flag (testable with Meta's test number once
-   credentials exist), or per-workspace summary settings.
+   credentials exist). Everything else remaining is blocked (see BLOCKERS.md) or is M5/M6.
 8. Move rate limiters and the event bus to shared infrastructure before running multiple workers.

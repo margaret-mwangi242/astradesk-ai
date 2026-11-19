@@ -136,3 +136,7 @@ select.assignee { width: auto; padding: 4px 8px; font-size: 13px; }
 .weekbars-label { font-size: 11px; color: var(--text); margin-bottom: 2px; font-variant-numeric: tabular-nums; }
 .weekbars-tip { position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; font-size: 11px; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,.12); z-index: 2; pointer-events: none; }
 .weekbars-axis { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; font-size: 11px; color: var(--muted); text-align: center; margin-top: 4px; }
+fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.danger { border-color: var(--err); }
+.btn.danger-btn { background: var(--err-bg); color: var(--err); border-color: var(--err); font-weight: 600; }
+.btn.danger-btn:disabled { opacity: .4; }

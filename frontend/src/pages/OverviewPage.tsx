@@ -18,7 +18,7 @@ export function OverviewPage() {
     <div>
       <h1>{workspace.name}</h1>
       <p className="muted">Last {data.period_days} days</p>
-      <SummaryCard base={base} />
+      <SummaryCard base={base} dailyEnabled={workspace.daily_summary_enabled} weeklyEnabled={workspace.weekly_report_enabled} />
       <div className="stats">
         <Stat label="Conversations" value={c.total} />
         <Stat label="Handled by AI" value={c.handled_by_ai} />

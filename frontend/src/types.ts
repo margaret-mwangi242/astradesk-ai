@@ -2,6 +2,7 @@ export interface User { id: string; full_name: string; email: string }
 export interface Workspace {
   id: string; name: string; country: string; currency: string; timezone: string;
   description: string; created_at: string; role: string | null;
+  daily_summary_enabled: boolean; weekly_report_enabled: boolean;
 }
 export interface Variant {
   id?: string; sku?: string | null; color: string | null; size: string | null;

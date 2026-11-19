@@ -313,8 +313,15 @@ def store_missing_periods(db: Session, ws: Workspace, period: str, now: datetime
 
 
 def store_missing_summaries(db: Session, ws: Workspace, now: datetime | None = None) -> dict[str, list[date]]:
-    """Daily and weekly snapshots in one transaction. Returns the period starts created, by period."""
-    created = {"day": store_missing_periods(db, ws, "day", now), "week": store_missing_periods(db, ws, "week", now)}
+    """Daily and weekly snapshots in one transaction, honouring the workspace's report settings.
+
+    Returns the period starts created, by period. A disabled period is skipped entirely; if it is
+    re-enabled later, the normal backfill window applies.
+    """
+    created = {
+        "day": store_missing_periods(db, ws, "day", now) if ws.daily_summary_enabled else [],
+        "week": store_missing_periods(db, ws, "week", now) if ws.weekly_report_enabled else [],
+    }
     if created["day"] or created["week"]:
         try:
             db.commit()

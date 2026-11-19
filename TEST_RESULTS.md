@@ -1,5 +1,17 @@
 # Test Results
 
+## 2026-11-19 — session 1, business settings (M4.3)
+- Backend: **89 passed** (`tests/test_settings.py` adds 5: defaults + partial updates, country/currency fixed, timezone
+  validation on update and create, member 403 / admin ok / outsider 404, scheduler honours each toggle independently,
+  re-enable catches up, live views unaffected).
+- Migration `df6183e487bd`: upgrade -> downgrade -> upgrade OK; no drift. Existing workspace "cynret" has a valid
+  timezone (Africa/Nairobi) and both reports on.
+- Frontend: `tsc -b` 0 errors, `vite build` OK.
+- Smoke script: **50/50 checks passed** (adds 3: update settings via proxy, invalid timezone 422, settings route served).
+- Note: full-suite wall time varied (80 s to 280 s) between runs on this machine; the slow steps were setup/teardown in
+  older files and the same file runs in ~11 s alone, so it's environmental contention, not a regression.
+- Not tested: Settings page in a real browser.
+
 ## 2026-11-19 — session 1, weekly report (M4.2)
 - Backend: **84 passed** (`tests/test_summaries.py` now 13: adds week start, current-week live report with breakdown and
   highlights, weekly snapshot after the week ends + notification + idempotence + daily list unaffected, weekly grace

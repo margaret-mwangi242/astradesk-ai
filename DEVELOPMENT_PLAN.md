@@ -43,7 +43,7 @@ Each needs: OAuth connect flow, webhook signature verification, outbound send, t
 Evaluate Chatwoot as an alternative channel layer (self-host + its API/webhooks) before building each adapter.
 
 ### M4 — Insights & notifications
-DONE: daily summary (in-app, scheduled snapshots + live "today so far"). DONE: weekly report (in-app). TODO: email delivery (blocked), push notifications to mobile, unanswered-question → FAQ suggestions.
+DONE: daily summary (in-app, scheduled snapshots + live "today so far"). DONE: weekly report (in-app); per-business report toggles + Settings page. TODO: email delivery (blocked), push notifications to mobile, unanswered-question → FAQ suggestions.
 
 ### M5 — Catalogue intelligence
 Extract products from connected sources (captions/images) into drafts; sync price/stock changes; LLM-assisted

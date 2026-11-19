@@ -5,14 +5,14 @@ import { useResource } from "../hooks";
 import { useLiveEvent, useLiveStream } from "../live";
 import type { Notification, Workspace } from "../types";
 
-export interface WorkspaceOutlet { workspace: Workspace; base: string; refreshNotifications: () => void }
+export interface WorkspaceOutlet { workspace: Workspace; base: string; refreshNotifications: () => void; refreshWorkspace: () => void }
 
 export function WorkspaceLayout() {
   const { workspaceId } = useParams();
   const { user, logout } = useAuth();
   const nav = useNavigate();
   const base = `/workspaces/${workspaceId}`;
-  const { data: workspace, error } = useResource<Workspace>(base);
+  const { data: workspace, error, reload: refreshWorkspace } = useResource<Workspace>(base);
   const notes = useResource<Notification[]>(`${base}/notifications?unread_only=true`);
 
   const live = useLiveStream(workspaceId);
@@ -39,6 +39,7 @@ export function WorkspaceLayout() {
           <NavLink to="assistant">AI assistant</NavLink>
           <NavLink to="channels">Channels</NavLink>
           <NavLink to="team">Team</NavLink>
+          <NavLink to="settings">Settings</NavLink>
         </nav>
         <div className="sidebar-foot">
           <span className={`live-dot ${live}`} title={live === "live" ? "Live updates on" : "Live updates reconnecting; refreshing every minute"}>
@@ -49,7 +50,7 @@ export function WorkspaceLayout() {
         </div>
       </aside>
       <main className="main">
-        <Outlet context={{ workspace, base, refreshNotifications: notes.reload } satisfies WorkspaceOutlet} />
+        <Outlet context={{ workspace, base, refreshNotifications: notes.reload, refreshWorkspace } satisfies WorkspaceOutlet} />
       </main>
     </div>
   );

@@ -137,6 +137,12 @@ print("     Week:", " | ".join(wk["highlights"]))
 check(wk["period"] == "week" and wk["new_conversations"] == 2 and len(wk["daily_breakdown"]) == 7, "this-week report via proxy")
 check(c.get(f"{base}/summaries", params={"period": "week"}, headers=h).status_code == 200, "stored weekly list")
 
+# --- Business settings -------------------------------------------------------
+st = c.patch(base, json={"timezone": "Africa/Nairobi", "weekly_report_enabled": False}, headers=h).json()
+check(st["timezone"] == "Africa/Nairobi" and st["weekly_report_enabled"] is False and st["daily_summary_enabled"], "update settings via proxy")
+check(c.patch(base, json={"timezone": "Mars/Olympus"}, headers=h).status_code == 422, "invalid timezone rejected")
+check(c.get(f"/w/{ws['id']}/settings").status_code == 200, "dashboard serves settings route")
+
 # --- Website widget ---------------------------------------------------------
 ch = c.post(f"{base}/channels", json={"type": "website", "name": "Smoke site"}, headers=h).json()
 check(not ch["is_mock"] and ch["embed_snippet"] and ch["demo_url"], "create live website channel")
