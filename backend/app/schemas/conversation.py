@@ -11,6 +11,8 @@ ChannelType = Literal["test", "website", "instagram", "facebook", "whatsapp", "t
 class ChannelCreate(BaseModel):
     type: ChannelType
     name: str = Field(min_length=1, max_length=150)
+    # WhatsApp (real connection): the Cloud API phone-number ID from Meta's API Setup page.
+    phone_number_id: str | None = Field(default=None, pattern=r"^\d{5,30}$")
 
 
 class ChannelUpdate(BaseModel):
@@ -42,8 +44,10 @@ class ChannelOut(BaseModel):
     status: str
     is_mock: bool
     created_at: datetime
+    external_id: str | None = None
     public_token: str | None = None
     allowed_origins: list[str] = []
+    display_phone_number: str | None = None
     embed_snippet: str | None = None
     demo_url: str | None = None
 
@@ -69,6 +73,8 @@ class MessageOut(BaseModel):
     content: str
     is_private: bool
     meta: dict
+    delivery_status: str | None = None
+    delivery_error: str | None = None
     created_at: datetime
 
 

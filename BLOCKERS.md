@@ -3,7 +3,7 @@
 | # | Blocker | Impact | Needed to unblock | Workaround in place |
 |---|---|---|---|---|
 | 1 | No Meta developer app / app review (Instagram `instagram_manage_messages`, Messenger `pages_messaging`) | No real Instagram/Facebook messages | Meta Business account, app, review approval, public HTTPS webhook | Mock channels + simulator |
-| 2 | No WhatsApp Business Platform access | No real WhatsApp messages | Meta WABA, verified phone number, permanent token | Mock channel |
+| 2 | No Meta developer app / WhatsApp credentials yet | Adapter is built and tested against a fake Graph API, but no real WhatsApp traffic | Meta Business app with WhatsApp, test phone-number ID, system-user token, app secret, public HTTPS URL (blocker 5), app in Live mode - steps in docs/WHATSAPP_SETUP.md. Self-service for other businesses additionally needs Embedded Signup (Tech Provider) | Feature flag off; simulated WhatsApp channels |
 | 3 | TikTok messaging API eligibility/approval unknown | No TikTok | TikTok for Business developer approval | Mock channel |
 | 4 | No Gemini API key configured | LLM rephrasing unavailable | Owner sets `AI_PROVIDER=gemini` + `GEMINI_API_KEY` (free tier, subject to limits) | Deterministic grounded engine (default) |
 | 5 | No public deployment (by instruction) | Webhooks from platforms cannot reach the app | Permission + hosting decision | Local only |

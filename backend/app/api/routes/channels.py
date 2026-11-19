@@ -7,6 +7,7 @@ from sqlalchemy import select
 from app.api.deps import DbSession, WorkspaceCtx, get_scoped
 from app.core.config import settings
 from app.models import Channel, Notification
+from app.services import whatsapp as wa
 from app.schemas.conversation import ChannelCreate, ChannelOut, ChannelUpdate
 
 router = APIRouter(prefix="/workspaces/{workspace_id}/channels", tags=["channels"])
@@ -29,6 +30,7 @@ def embed_snippet(token: str) -> str:
 def channel_out(ch: Channel) -> ChannelOut:
     out = ChannelOut.model_validate(ch)
     out.allowed_origins = list((ch.config or {}).get("allowed_origins", []))
+    out.display_phone_number = (ch.config or {}).get("display_phone_number")
     if ch.type == "website" and ch.public_token:
         out.embed_snippet = embed_snippet(ch.public_token)
         out.demo_url = f"{settings.PUBLIC_BASE_URL.rstrip('/')}/widget/demo?token={ch.public_token}"
@@ -47,6 +49,8 @@ def create_channel(payload: ChannelCreate, ctx: WorkspaceCtx, db: DbSession):
     ctx.require_role("admin")
     if payload.type == "test":
         raise HTTPException(422, "The test channel is created automatically")
+    if payload.type == "whatsapp" and payload.phone_number_id:
+        return _connect_whatsapp(payload, ctx, db)
     is_real = payload.type in REAL_CHANNELS
     ch = Channel(
         workspace_id=ctx.id,
@@ -60,6 +64,34 @@ def create_channel(payload: ChannelCreate, ctx: WorkspaceCtx, db: DbSession):
         else {"note": "Simulated channel - official API integration pending"}
         if payload.type in REQUIRES_APPROVAL
         else {},
+    )
+    db.add(ch)
+    db.commit()
+    db.refresh(ch)
+    return channel_out(ch)
+
+
+def _connect_whatsapp(payload: ChannelCreate, ctx, db) -> ChannelOut:
+    """Real WhatsApp Cloud API connection for an allow-listed phone-number ID."""
+    if not wa.is_configured():
+        raise HTTPException(409, "WhatsApp isn't enabled on this server yet. Add a simulated channel instead.")
+    pnid = payload.phone_number_id
+    if pnid not in wa.allowed_phone_number_ids():
+        raise HTTPException(403, "This phone-number ID isn't approved for this AstraDesk server")
+    if db.scalar(select(Channel).where(Channel.type == "whatsapp", Channel.external_id == pnid)):
+        raise HTTPException(409, "This WhatsApp number is already connected")
+    try:
+        info = wa.lookup_phone_number(pnid)
+    except wa.WhatsAppError as exc:
+        raise HTTPException(422, f"WhatsApp rejected the phone-number ID: {exc}") from exc
+    ch = Channel(
+        workspace_id=ctx.id,
+        type="whatsapp",
+        name=payload.name,
+        status="connected",
+        is_mock=False,
+        external_id=pnid,
+        config={k: v for k, v in info.items() if v},
     )
     db.add(ch)
     db.commit()

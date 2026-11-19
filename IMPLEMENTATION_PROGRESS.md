@@ -1,6 +1,6 @@
 # Implementation Progress
 
-_Last updated: 2026-11-19 (session 1). Branch `feature/milestone-1-core`: M1 = `ed7d4b5`, widget = `97fb36e`, team = `dc6b639`, live = `d489f01`, CSV = `3a2e157`, daily summary = `f3403a8`, weekly = `acfea8b`; business settings (M4.3) are uncommitted._
+_Last updated: 2026-11-19 (session 1). Branch `feature/milestone-1-core`: M1 = `ed7d4b5`, widget = `97fb36e`, team = `dc6b639`, live = `d489f01`, CSV = `3a2e157`, daily summary = `f3403a8`, weekly = `acfea8b`, settings = `84e24d6`; WhatsApp adapter (M3.1) is uncommitted._
 
 ## Status: Milestone 1 complete and verified; Milestone 2 started
 A business owner can register, create one or more workspaces, build/approve a catalogue, configure the AI
@@ -12,7 +12,7 @@ assistant, run fictional customer conversations, and manage them in the unified 
 |---|---|
 | Config / security | `core/config.py` (settings), `core/security.py` (Argon2, JWT), `core/ratelimit.py` (login limiter) |
 | Models | `models/`: users, workspaces (+description), workspace_members, assistants (+tone, greeting, fallback, policies, auto-reply, handover keywords), products, product_variants, channels, contacts, conversations, messages, product_inquiries, notifications |
-| Migrations | `c816a8133d38` (original) -> `d6596bc77ad5` (catalogue/inbox/AI) -> `34284ce00441` (widget token) -> `58d7147afd0e` (invitations) -> `0103669504c9` (daily summaries) -> `553aacb59f27` (summary `period`, weekly) -> `df6183e487bd` (workspace report settings) |
+| Migrations | `c816a8133d38` (original) -> `d6596bc77ad5` (catalogue/inbox/AI) -> `34284ce00441` (widget token) -> `58d7147afd0e` (invitations) -> `0103669504c9` (daily summaries) -> `553aacb59f27` (summary `period`, weekly) -> `df6183e487bd` (workspace report settings) -> `4376020f27de` (external ids, delivery status) |
 | Tenancy | `api/deps.py`: `CurrentUser`, `WorkspaceCtx`, `get_scoped`, role checks |
 | Routes (`/api/...`) | `auth`, `workspaces`, `workspaces/{id}/products` (+`/approve`, `/mock-import`), `/assistant`, `/channels`, `/conversations` (+`/simulate`, `/{id}/simulate`, `/{id}/messages`), `/insights`, `/notifications` |
 | AI | `services/ai/engine.py` (grounded planner), `services/ai/providers.py` (local default, optional Gemini) |
@@ -23,6 +23,25 @@ Login/register, business list + create, sidebar layout with unread-alert badge, 
 (views, thread, reply/private note, take over/hand back, resolve/reopen, "send as customer", new test conversation),
 Catalogue (filter, add/edit with variants, approve, delete, mock import), AI assistant settings, Channels (mock
 channels, disconnect/reconnect).
+
+## Milestone 3 progress
+- DONE (code) M3.1 WhatsApp Cloud API adapter - **off by default**, needs credentials to go live (BLOCKERS.md #2).
+  Setup guide: `docs/WHATSAPP_SETUP.md`.
+  - `services/whatsapp.py`: HMAC-SHA256 signature check over the raw body, payload parsing (text, button/interactive
+    replies, other types; phone `wa_id` or new business-scoped user ids), Graph client (`send_text`,
+    `lookup_phone_number`), 24 h service-window helper, injectable transport for tests. Graph version v27.0 (configurable).
+  - `services/messaging.py`: inbound processing (dedupe by wamid via a unique partial index, contact by WhatsApp id,
+    reuse latest conversation, AI reply for text, human handover for media or disconnected channels - messages are never
+    dropped), `deliver()` for outgoing AI/team messages with `delivery_status`/`delivery_error`, status webhooks
+    (sent < delivered < read, failed -> `delivery_failed` notification).
+  - Routes: `GET/POST /api/webhooks/whatsapp` (verify handshake; signed events, always 200 once verified),
+    `GET /api/integrations` (setup state, no secrets). Channel connect requires an allow-listed phone-number ID
+    (`WHATSAPP_PHONE_NUMBER_IDS`), verified with Meta, unique across all businesses. Simulator refuses real WhatsApp channels.
+  - Secrets only in env vars. Schema: `channels.external_id` (unique per type), `messages.external_id`,
+    `delivery_status`, `delivery_error`.
+  - Dashboard: "Connect WhatsApp" form when configured (else simulated), number shown on the channel, delivery
+    ticks / "Not delivered: reason" on outgoing messages.
+  - Not built: template messages (needed outside 24 h), media download, Embedded Signup, sending read receipts.
 
 ## Milestone 4 progress
 - DONE M4.1 Daily summary (`services/summaries.py`, `api/routes/summaries.py`, `models/summary.py`):
@@ -136,6 +155,7 @@ channels, disconnect/reconnect).
 4. Try a real CSV export (e.g. from Excel/Google Sheets) through the Import CSV dialog in a browser.
 5. After the first local midnight (and the first Monday), confirm the daily/weekly alerts appear for a real workspace.
 6. Look at the weekly bar strip and the Settings page in a browser (light + dark) - not visually checked yet.
-7. Next candidate: M3 WhatsApp Cloud API adapter behind a feature flag (testable with Meta's test number once
-   credentials exist). Everything else remaining is blocked (see BLOCKERS.md) or is M5/M6.
-8. Move rate limiters and the event bus to shared infrastructure before running multiple workers.
+7. When Meta credentials + a public HTTPS URL exist: follow docs/WHATSAPP_SETUP.md and test with Meta's test number.
+8. Remaining unblocked work: WhatsApp template messages (needs approved templates to test for real), M5 catalogue
+   intelligence, M6 mobile app. Everything else is blocked (see BLOCKERS.md).
+9. Move rate limiters and the event bus to shared infrastructure before running multiple workers.

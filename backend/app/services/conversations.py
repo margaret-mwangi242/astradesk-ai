@@ -75,7 +75,9 @@ def start_conversation(db: Session, workspace: Workspace, channel: Channel, cont
     return conv
 
 
-def handle_incoming(db: Session, workspace: Workspace, conv: Conversation, content: str) -> Message | None:
+def handle_incoming(
+    db: Session, workspace: Workspace, conv: Conversation, content: str, external_id: str | None = None
+) -> Message | None:
     """Store a customer message and, if the AI is responsible, generate a reply.
 
     Returns the AI reply message, or None when no automatic reply was sent.
@@ -89,6 +91,7 @@ def handle_incoming(db: Session, workspace: Workspace, conv: Conversation, conte
             message_type="incoming",
             sender_type="contact",
             content=content,
+            external_id=external_id,
             created_at=now,
         )
     )

@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -67,6 +67,10 @@ class Conversation(Base):
 
 class Message(Base):
     __tablename__ = "messages"
+    __table_args__ = (
+        # Provider message ids (e.g. WhatsApp wamid) are unique: webhook retries can't create duplicates.
+        Index("uq_messages_external_id", "external_id", unique=True, postgresql_where=text("external_id IS NOT NULL")),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     workspace_id: Mapped[uuid.UUID] = mapped_column(
@@ -83,6 +87,11 @@ class Message(Base):
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     content: Mapped[str] = mapped_column(Text, nullable=False)
+    # Provider-side message id (WhatsApp wamid) for inbound dedup and delivery-status updates.
+    external_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Outbound delivery on external channels: None (not applicable) | sent | delivered | read | failed
+    delivery_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    delivery_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Private notes are visible only to the team, never sent to the customer.
     is_private: Mapped[bool] = mapped_column(Boolean, default=False)
     # e.g. {"product_ids": [...], "intent": "..."}

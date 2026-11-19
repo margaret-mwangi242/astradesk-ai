@@ -21,12 +21,14 @@ export interface Assistant {
 export interface Channel {
   id: string; type: string; name: string; status: string; is_mock: boolean; created_at: string;
   public_token: string | null; allowed_origins: string[]; embed_snippet: string | null; demo_url: string | null;
+  external_id: string | null; display_phone_number: string | null;
 }
 export interface Contact { id: string; name: string; email: string | null; phone: string | null }
 export interface Message {
   id: string; conversation_id: string; message_type: "incoming" | "outgoing" | "activity";
   sender_type: "contact" | "agent" | "ai" | "system"; content: string; is_private: boolean;
   meta: { intent?: string; product_ids?: string[]; facts?: string[] }; created_at: string;
+  delivery_status: "sent" | "delivered" | "read" | "played" | "failed" | null; delivery_error: string | null;
 }
 export interface Conversation {
   id: string; channel: Channel; contact: Contact; status: string; handled_by: "ai" | "human";
@@ -68,4 +70,7 @@ export interface DailySummary {
   top_requested_products: { name: string; count: number }[];
   out_of_stock_demand: { name: string; count: number }[];
   unmatched_requests: string[]; waiting_for_human_now?: number; highlights: string[];
+}
+export interface Integrations {
+  whatsapp: { enabled: boolean; configured: boolean; webhook_url: string; allowed_phone_number_ids: string[]; graph_version: string };
 }

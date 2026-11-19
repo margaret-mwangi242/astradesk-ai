@@ -187,11 +187,20 @@ function Bubble({ m }: { m: Message }) {
     <div className={`bubble ${m.message_type} ${m.sender_type} ${m.is_private ? "private" : ""}`}>
       <div className="bubble-meta">{who}{m.is_private && " · private note"} · {timeAgo(m.created_at)}</div>
       <div className="bubble-text">{m.content}</div>
+      {m.delivery_status && <Delivery status={m.delivery_status} error={m.delivery_error} />}
       {m.sender_type === "ai" && m.meta?.facts && m.meta.facts.length > 0 && (
         <details className="facts"><summary>Verified facts used</summary><ul>{m.meta.facts.map((f, i) => <li key={i}>{f}</li>)}</ul></details>
       )}
     </div>
   );
+}
+
+function Delivery({ status, error }: { status: NonNullable<Message["delivery_status"]>; error: string | null }) {
+  if (status === "failed") {
+    return <div className="delivery failed" role="status">⚠ Not delivered{error ? `: ${error}` : ""}</div>;
+  }
+  const label = { sent: "Sent", delivered: "Delivered", read: "Read", played: "Played" }[status];
+  return <div className="delivery" title={`WhatsApp: ${label}`}>{status === "sent" ? "✓" : "✓✓"} {label}</div>;
 }
 
 function Simulator({ base, onClose, onCreated }: { base: string; onClose: () => void; onCreated: (id: string) => void }) {

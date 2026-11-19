@@ -1,5 +1,22 @@
 # Test Results
 
+## 2026-11-19 — session 1, WhatsApp adapter (M3.1)
+- Backend: **104 passed** (`tests/test_whatsapp.py` adds 15, all Graph calls to a mock transport: off by default (404/409,
+  simulated fallback, no secrets exposed), verify handshake, connect rules (allow-list, bad id, Meta lookup failure,
+  number claimed once globally, member 403), inbound text -> grounded AI reply sent to `+254...`, bad/missing/wrong-secret
+  signatures rejected with nothing stored, retry dedupe + conversation reuse, status progression incl. out-of-order and
+  failure notification, image -> human, business-scoped user id -> `recipient`, unknown number ignored, disconnected
+  channel stores without replying, malformed payloads harmless / invalid JSON 400, team reply delivered, private notes
+  never sent, 24 h window refused locally, API error 131047 recorded, simulator refuses real channel).
+- Migration `4376020f27de`: upgrade -> downgrade -> upgrade OK (incl. partial unique index); no drift.
+- Frontend: `tsc -b` 0 errors, `vite build` OK.
+- **Cross-process** `scripts/whatsapp_e2e.py` (backend started with test-only env vars + local fake Graph API on :8765):
+  9/9 passed - handshake, connect with lookup, signed webhook, AI reply received by the fake Graph API at
+  `/v27.0/{id}/messages` with the right token and recipient ("Yes! We have Red Dress in size M for KSh 2,200..."),
+  retry deduped, inbox, team reply, read receipt, unsigned rejected.
+- Regular smoke (normal settings, WhatsApp off): **50/50**; webhook returns 404 when off.
+- Not tested: real Meta traffic (no credentials / public URL), the Channels and inbox UI changes in a browser.
+
 ## 2026-11-19 — session 1, business settings (M4.3)
 - Backend: **89 passed** (`tests/test_settings.py` adds 5: defaults + partial updates, country/currency fixed, timezone
   validation on update and create, member 403 / admin ok / outsider 404, scheduler honours each toggle independently,

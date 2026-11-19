@@ -18,6 +18,7 @@ from app.schemas.conversation import (
     SimulateStart,
 )
 from app.services import conversations as svc
+from app.services.messaging import deliver
 
 router = APIRouter(prefix="/workspaces/{workspace_id}/conversations", tags=["conversations"])
 
@@ -128,6 +129,8 @@ def send_agent_message(conversation_id: UUID, payload: AgentReply, ctx: Workspac
     conv = load_conversation(db, ctx.id, conversation_id)
     msg = svc.agent_reply(db, conv, ctx.user, payload.content, payload.is_private)
     db.commit()
+    deliver(db, msg)  # no-op except for real external channels (WhatsApp)
+    db.commit()
     db.refresh(msg)
     return msg
 
@@ -159,6 +162,8 @@ def simulate_start(payload: SimulateStart, ctx: WorkspaceCtx, db: DbSession):
         channel = _default_test_channel(db, ctx.id)
     if channel.status != "connected":
         raise HTTPException(status.HTTP_409_CONFLICT, "Channel is disconnected")
+    if not channel.is_mock and channel.type != "test" and channel.type != "website":
+        raise HTTPException(422, "Use the test chat or a simulated channel; real WhatsApp messages come from customers")
     conv = svc.start_conversation(db, ctx.workspace, channel, payload.contact_name)
     reply = svc.handle_incoming(db, ctx.workspace, conv, payload.content)
     db.commit()

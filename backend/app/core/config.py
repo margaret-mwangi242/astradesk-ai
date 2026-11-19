@@ -27,6 +27,16 @@ class Settings(BaseSettings):
 
     ENVIRONMENT: str = "development"
 
+    # --- WhatsApp Cloud API (Meta). Off unless explicitly enabled and configured. ---
+    WHATSAPP_ENABLED: bool = False
+    WHATSAPP_ACCESS_TOKEN: str | None = None  # system-user token; never stored in the database
+    WHATSAPP_APP_SECRET: str | None = None  # verifies X-Hub-Signature-256 on webhooks
+    WHATSAPP_VERIFY_TOKEN: str | None = None  # echoed check during webhook setup
+    # Comma-separated phone-number IDs that businesses may connect (prevents claiming numbers you don't own).
+    WHATSAPP_PHONE_NUMBER_IDS: str = ""
+    WHATSAPP_GRAPH_VERSION: str = "v27.0"
+    WHATSAPP_API_BASE: str = "https://graph.facebook.com"
+
     # Background jobs (daily summaries). Disabled in tests.
     SCHEDULER_ENABLED: bool = True
     SCHEDULER_INTERVAL_SECONDS: int = 600

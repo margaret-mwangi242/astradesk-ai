@@ -39,4 +39,4 @@ Register → create a business → Catalogue → "Import sample products (mock)"
 Website chat: Channels -> Add channel -> "Website chat" -> "Open test page" opens a fictional store page with the
 chat bubble. Paste the embed code on a real site once the backend is publicly reachable (set `PUBLIC_BASE_URL`).
 
-All Instagram/Facebook/WhatsApp/TikTok channels are **simulated** until official API access is approved.
+WhatsApp is built but **off by default**; see `docs/WHATSAPP_SETUP.md` to connect a real number. Instagram/Facebook/TikTok/email channels are **simulated** until official API access is approved.

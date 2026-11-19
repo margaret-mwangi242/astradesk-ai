@@ -17,6 +17,7 @@ from app.api.routes import (
     products,
     summaries,
     team,
+    webhooks,
     widget,
     workspaces,
 )
@@ -73,6 +74,7 @@ app.add_middleware(
 for r in (auth, workspaces, products, assistant, channels, conversations, insights, summaries):
     app.include_router(r.router, prefix="/api")
 app.include_router(team.router)
+app.include_router(webhooks.router)
 app.include_router(events.router)
 app.include_router(widget.api)
 app.include_router(widget.assets)

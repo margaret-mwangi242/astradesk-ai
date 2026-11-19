@@ -3,7 +3,7 @@ import { useOutletContext } from "react-router-dom";
 import { api } from "../api";
 import type { WorkspaceOutlet } from "../components/WorkspaceLayout";
 import { useResource } from "../hooks";
-import type { Channel } from "../types";
+import type { Channel, Integrations } from "../types";
 
 const TYPES: [string, string, string][] = [
   ["website", "Website chat", "Live: paste the embed code on your website and visitors can chat with your assistant."],
@@ -20,6 +20,10 @@ export function ChannelsPage() {
   const [type, setType] = useState("website");
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [phoneId, setPhoneId] = useState("");
+  const integrations = useResource<Integrations>("/integrations");
+  const waReady = !!integrations.data?.whatsapp.configured;
+  const realWhatsApp = type === "whatsapp" && waReady;
 
   async function act(fn: () => Promise<unknown>) {
     setError(null);
@@ -28,7 +32,9 @@ export function ChannelsPage() {
   function add(e: FormEvent) {
     e.preventDefault();
     const label = TYPES.find((t) => t[0] === type)?.[1] || type;
-    act(async () => { await api(`${base}/channels`, { method: "POST", body: { type, name: name || `${workspace.name} ${label}` } }); setName(""); });
+    const body: Record<string, string> = { type, name: name || `${workspace.name} ${label}` };
+    if (realWhatsApp) body.phone_number_id = phoneId.trim();
+    act(async () => { await api(`${base}/channels`, { method: "POST", body }); setName(""); setPhoneId(""); });
   }
 
   const websites = channels.data?.filter((c) => c.type === "website") || [];
@@ -37,9 +43,12 @@ export function ChannelsPage() {
     <div>
       <h1>Channels</h1>
       <div className="banner">
-        <strong>Website chat is live.</strong> Instagram, Facebook, WhatsApp, TikTok and email channels are
-        <strong> simulated</strong> until official platform approval is in place; use them with the test-conversation
-        simulator to see how those messages will appear in the inbox.
+        <strong>Website chat is live.</strong>{" "}
+        {waReady
+          ? <>WhatsApp can be connected for real on this server. </>
+          : <>WhatsApp isn't enabled on this server yet, so WhatsApp channels are simulated. </>}
+        Instagram, Facebook, TikTok and email channels are <strong>simulated</strong> until official platform approval is
+        in place; use simulated channels with the test-conversation simulator to see how messages will appear in the inbox.
       </div>
       {error && <div className="error">{error}</div>}
       <table className="table">
@@ -47,7 +56,10 @@ export function ChannelsPage() {
         <tbody>
           {channels.data?.map((c) => (
             <tr key={c.id}>
-              <td><strong>{c.name}</strong> {c.is_mock ? <span className="chip">simulated</span> : <span className="chip ok">live</span>}</td>
+              <td>
+                <strong>{c.name}</strong> {c.is_mock ? <span className="chip">simulated</span> : <span className="chip ok">live</span>}
+                {c.display_phone_number && <div className="muted small">{c.display_phone_number}</div>}
+              </td>
               <td>{c.type}</td>
               <td><span className={`chip ${c.status === "connected" ? "ok" : "warn"}`}>{c.status}</span></td>
               <td className="row gap-s end">
@@ -73,8 +85,21 @@ export function ChannelsPage() {
           </label>
           <label className="grow">Display name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Main website" /></label>
         </div>
-        <p className="muted small">{TYPES.find((t) => t[0] === type)?.[2]}</p>
-        <div className="row end"><button className="btn primary">Add channel</button></div>
+        {realWhatsApp ? (
+          <>
+            <label>WhatsApp phone-number ID
+              <input value={phoneId} onChange={(e) => setPhoneId(e.target.value)} inputMode="numeric" pattern="\d{5,30}" required
+                placeholder="From Meta App Dashboard → WhatsApp → API Setup" list="wa-ids" />
+              <datalist id="wa-ids">{integrations.data?.whatsapp.allowed_phone_number_ids.map((id) => <option key={id} value={id} />)}</datalist>
+            </label>
+            <p className="muted small">
+              Customers' WhatsApp messages will be answered by your assistant and appear in the inbox. Meta's webhook must point to{" "}
+              <code>{integrations.data?.whatsapp.webhook_url}</code> (set up once by the server operator). Replies are only possible
+              within 24 hours of the customer's last message.
+            </p>
+          </>
+        ) : <p className="muted small">{TYPES.find((t) => t[0] === type)?.[2]}</p>}
+        <div className="row end"><button className="btn primary">{realWhatsApp ? "Connect WhatsApp" : "Add channel"}</button></div>
       </form>
     </div>
   );
