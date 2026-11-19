@@ -3,6 +3,7 @@ import { useOutletContext } from "react-router-dom";
 import { api } from "../api";
 import type { WorkspaceOutlet } from "../components/WorkspaceLayout";
 import { formatMoney, useResource } from "../hooks";
+import { CsvImport } from "../components/CsvImport";
 import type { Product, Variant } from "../types";
 
 type Draft = {
@@ -25,6 +26,7 @@ export function ProductsPage() {
   const [filter, setFilter] = useState<"" | "draft" | "approved" | "archived">("");
   const products = useResource<Product[]>(`${base}/products${filter ? `?status=${filter}` : ""}`);
   const [editing, setEditing] = useState<Draft | null>(null);
+  const [importing, setImporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function act(fn: () => Promise<unknown>) {
@@ -43,6 +45,7 @@ export function ProductsPage() {
             title="Creates fictional draft products, as if extracted from a connected channel">
             Import sample products (mock)
           </button>
+          <button className="btn" onClick={() => setImporting(true)}>Import CSV</button>
           <button className="btn primary" onClick={() => setEditing({ ...empty })}>+ Add product</button>
         </div>
       </div>
@@ -60,7 +63,7 @@ export function ProductsPage() {
         <tbody>
           {products.data?.map((p) => (
             <tr key={p.id}>
-              <td><strong>{p.name}</strong><div className="muted small">{p.category}{p.source !== "manual" && ` · from ${p.source.replace("_", " ")}`}</div></td>
+              <td><strong>{p.name}</strong><div className="muted small">{p.category}{p.source !== "manual" && ` · from ${p.source === "csv_import" ? "CSV" : p.source.replace("_", " ")}`}</div></td>
               <td>{formatMoney(p.price, p.currency)}</td>
               <td>{p.variants.length ? p.total_stock : <span className="muted">not tracked</span>}</td>
               <td><span className={`chip ${p.status === "approved" ? "ok" : p.status === "draft" ? "warn" : ""}`}>{p.status}</span></td>
@@ -75,6 +78,10 @@ export function ProductsPage() {
         </tbody>
       </table>
       {products.data?.length === 0 && <p className="muted">No products yet.</p>}
+
+      {importing && (
+        <CsvImport base={base} currency={workspace.currency} onClose={() => setImporting(false)} onDone={() => products.reload()} />
+      )}
 
       {editing && (
         <ProductForm draft={editing} currency={workspace.currency} onClose={() => setEditing(null)}

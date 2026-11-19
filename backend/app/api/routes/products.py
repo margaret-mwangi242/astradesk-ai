@@ -1,13 +1,16 @@
 from decimal import Decimal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, status
+from typing import Literal
+
+from fastapi import APIRouter, File, HTTPException, Query, UploadFile, status
 from sqlalchemy import or_, select
 from sqlalchemy.orm import selectinload
 
 from app.api.deps import DbSession, WorkspaceCtx, get_scoped
 from app.models import Product, ProductVariant
 from app.schemas.product import ProductCreate, ProductOut, ProductUpdate, VariantIn
+from app.services import csv_import
 from app.services.catalogue import missing_fields, total_stock
 
 router = APIRouter(prefix="/workspaces/{workspace_id}/products", tags=["products"])
@@ -81,6 +84,50 @@ def create_product(payload: ProductCreate, ctx: WorkspaceCtx, db: DbSession):
     db.add(product)
     db.commit()
     return to_out(_load(db, ctx.id, product.id))
+
+
+@router.post("/import")
+async def import_csv(
+    ctx: WorkspaceCtx,
+    db: DbSession,
+    file: UploadFile = File(...),
+    dry_run: bool = Query(default=True),
+    on_duplicate: Literal["skip", "update"] = Query(default="skip"),
+):
+    """Import products from CSV (one row per variant). dry_run=true only previews.
+
+    New products are created as drafts for review; existing names are skipped or updated.
+    """
+    raw = await file.read(csv_import.MAX_BYTES + 1)
+    try:
+        parsed = csv_import.parse_csv(raw)
+    except csv_import.CsvImportError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    plan = csv_import.plan_import(db, ctx.id, parsed, on_duplicate)
+    if not dry_run:
+        csv_import.apply_import(db, ctx.id, ctx.workspace.currency, plan)
+        db.commit()
+    counts = {a: sum(1 for i in plan if i.action == a) for a in ("create", "update", "skip")}
+    return {
+        "dry_run": dry_run,
+        "counts": counts,
+        "items": [
+            {
+                "action": i.action,
+                "name": i.product.name,
+                "price": str(i.product.price),
+                "category": i.product.category,
+                "variants": len(i.product.variants),
+                "total_stock": sum(v.stock_quantity for v in i.product.variants),
+                "rows": i.product.rows,
+            }
+            for i in plan
+        ],
+        "errors": [{"row": e.row, "message": e.message} for e in parsed.errors],
+        "warnings": [{"row": w.row, "message": w.message} for w in parsed.warnings],
+        "columns": parsed.columns,
+        "ignored_columns": parsed.ignored_columns,
+    }
 
 
 @router.get("/{product_id}", response_model=ProductOut)

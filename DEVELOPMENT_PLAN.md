@@ -35,7 +35,7 @@ questions from verified data and hands the rest to a human.
 2. DONE: login rate limiting (in-memory). Still to do: refresh tokens or shorter-lived tokens; shared-store limiter.
 3. DONE: team invitations (link-based, hashed single-use tokens), roles, removal, assignment + "Assigned to me".
 4. DONE: SSE live updates for dashboard and widget (in-process bus; LISTEN/NOTIFY needed for multi-worker).
-5. CSV catalogue import (real, owner-provided data) with draft review.
+5. DONE: CSV catalogue import with preview, drafts, skip/update of duplicates.
 
 ### M3 — Messaging integrations (blocked on approvals, see BLOCKERS.md)
 WhatsApp Business Platform → Instagram/Messenger (Meta app review) → email (IMAP/SMTP) → TikTok.

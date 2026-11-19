@@ -24,15 +24,16 @@ function errorMessage(body: unknown, status: number): string {
   return `Request failed (${status})`;
 }
 
-export async function api<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
+export async function api<T>(path: string, options: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
   const headers: Record<string, string> = {};
   const token = getToken();
   if (token) headers["Authorization"] = `Bearer ${token}`;
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  // For FormData the browser sets the multipart Content-Type (with boundary) itself.
   const res = await fetch(`/api${path}`, {
     method: options.method || "GET",
     headers,
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    body: options.form ?? (options.body !== undefined ? JSON.stringify(options.body) : undefined),
   });
   if (res.status === 401 && token) {
     setToken(null);

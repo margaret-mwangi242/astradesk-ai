@@ -1,6 +1,6 @@
 # Implementation Progress
 
-_Last updated: 2026-11-19 (session 1). Branch `feature/milestone-1-core`: M1 = `ed7d4b5`, widget = `97fb36e`, team = `dc6b639`; live updates (M2.4) are uncommitted._
+_Last updated: 2026-11-19 (session 1). Branch `feature/milestone-1-core`: M1 = `ed7d4b5`, widget = `97fb36e`, team = `dc6b639`, live = `d489f01`; CSV import (M2.5) is uncommitted._
 
 ## Status: Milestone 1 complete and verified; Milestone 2 started
 A business owner can register, create one or more workspaces, build/approve a catalogue, configure the AI
@@ -37,6 +37,14 @@ channels, disconnect/reconnect).
   - `/widget/demo?token=...` is a labelled fictional store page for testing.
   - Dashboard Channels page: embed code + copy, open test page, allowed websites, regenerate code.
   - Migration `34284ce00441` adds `channels.public_token` (unique).
+- DONE M2.5 CSV catalogue import (`services/csv_import.py`, `POST /products/import?dry_run=&on_duplicate=skip|update`):
+  - One row per variant, grouped by name; header aliases; comma/semicolon/tab; UTF-8 (BOM ok) with cp1252 fallback;
+    prices like "KSh 1,500" / "12,50"; http(s)-only image URLs; limits 2 MB / 5,000 rows / 1,000 products / 200 variants.
+  - Row errors skip that row and are reported with line numbers; warnings for conflicting prices and duplicate variants.
+  - New products -> drafts (`source=csv_import`); duplicates by name (per workspace) are skipped or updated
+    (update keeps approval status and variant ids matched on colour+size: a manual stock sync).
+  - Dashboard: "Import CSV" dialog with client-side template download, preview (create/update/skip, errors, warnings),
+    then confirm.
 - DONE M2.4 Live updates (Server-Sent Events):
   - `core/events.py`: in-process `EventBus` + SQLAlchemy `after_flush`/`after_commit` hooks that turn new/changed
     Message, Conversation and Notification rows into *hint* events (ids/types only, no content), published only after
@@ -91,5 +99,7 @@ channels, disconnect/reconnect).
 1. Open the widget test page in a browser and confirm the chat bubble, AI reply and team reply polling work.
 2. Click through the Team page and an invite link in a browser (second browser profile for the invitee).
 3. Open two dashboard tabs + the widget test page and watch messages appear live in a browser.
-4. M2.5 CSV catalogue import.
-5. Move rate limiters and the event bus to shared infrastructure before running multiple workers.
+4. Try a real CSV export (e.g. from Excel/Google Sheets) through the Import CSV dialog in a browser.
+5. Next milestone candidates: M4 daily summary (in-app; email blocked), or prepare M3 (WhatsApp Cloud API adapter
+   behind a feature flag, testable with Meta's test number once credentials exist).
+6. Move rate limiters and the event bus to shared infrastructure before running multiple workers.

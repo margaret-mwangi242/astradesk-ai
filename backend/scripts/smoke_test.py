@@ -101,6 +101,24 @@ check(c.patch(f"{base}/conversations/{cid}", json={"status": "resolved"}, header
 ins = c.get(f"{base}/insights", headers=h).json()
 check(ins["conversations"]["total"] == 1 and ins["out_of_stock_demand"], "insights populated")
 
+# --- CSV import (same content as the template in frontend/src/components/CsvImport.tsx) ---
+template = (
+    "name,price,description,category,tags,image_urls,color,size,stock,sku,variant_price\n"
+    'Black Skinny Jeans,1500,Stretch denim,Jeans,"denim, jeans",https://example.com/jeans.jpg,Black,28,4,BSJ-28,\n'
+    "Black Skinny Jeans,1500,,,,,Black,30,2,BSJ-30,\n"
+    "Leather Handbag,3500,Brown leather bag,Bags,bag,,Brown,,2,LH-01,\n"
+)
+files ={"file": ("products.csv", template.encode(), "text/csv")}
+pv = c.post(f"{base}/products/import", params={"dry_run": "true"}, files=files, headers=h).json()
+check(pv["counts"] == {"create": 1, "update": 0, "skip": 1} and not pv["errors"], "CSV preview via proxy: 1 new, existing jeans skipped")
+im = c.post(f"{base}/products/import", params={"dry_run": "false"}, files=files, headers=h).json()
+check(im["counts"]["create"] == 1, "CSV import creates the new product")
+bag = next(p for p in c.get(f"{base}/products", params={"q": "handbag"}, headers=h).json())
+check(bag["status"] == "draft" and bag["source"] == "csv_import", "imported product is a draft from CSV")
+c.post(f"{base}/products/{bag['id']}/approve", headers=h)
+r = c.post(f"{base}/conversations/simulate", json={"content": "Do you have a leather handbag?"}, headers=h).json()
+check("Leather Handbag" in r["ai_reply"]["content"] and "3,500" in r["ai_reply"]["content"], "AI answers from approved CSV product")
+
 # --- Website widget ---------------------------------------------------------
 ch = c.post(f"{base}/channels", json={"type": "website", "name": "Smoke site"}, headers=h).json()
 check(not ch["is_mock"] and ch["embed_snippet"] and ch["demo_url"], "create live website channel")

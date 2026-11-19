@@ -1,5 +1,15 @@
 # Test Results
 
+## 2026-11-19 — session 1, CSV import (M2.5)
+- Backend: **71 passed** (`tests/test_csv_import.py` adds 13: grouping/prices/tags/images, aliases + semicolons + BOM +
+  cp1252, row errors (missing name/price, bad price, negative stock, `javascript:` image URL) and warnings, file-level
+  errors (empty, missing columns, junk, >2 MB), row/product limits, dry run writes nothing, drafts not used by the AI
+  until approved, skip vs update (keeps approval and variant ids), row errors reported, workspace scoping).
+- Frontend: `tsc -b` 0 errors, `vite build` OK.
+- Smoke script: **43/43 checks passed** (adds 4: template CSV preview through the Vite proxy (1 new, existing product
+  skipped), import, draft from CSV, AI answers about the product after approval).
+- Not tested: the Import CSV dialog in a real browser; real spreadsheet exports.
+
 ## 2026-11-19 — session 1, live updates (M2.4)
 - Backend: **58 passed** (`tests/test_live_events.py` adds 7: commit publishes dashboard + visitor hints with no content,
   private note not signalled to visitor, handover -> notification event, rollback publishes nothing, stream auth
