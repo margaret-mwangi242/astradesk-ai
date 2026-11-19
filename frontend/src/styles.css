@@ -142,3 +142,6 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; 
 .btn.danger-btn:disabled { opacity: .4; }
 .delivery { font-size: 11px; color: var(--muted); margin-top: 2px; text-align: right; }
 .delivery.failed { color: var(--err); text-align: left; }
+.banner.window { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0; border-radius: 0; border-left: 0; border-right: 0; flex-wrap: wrap; }
+.banner.window.closed { background: var(--warn-bg); color: var(--warn); }
+.template-preview { max-width: 100%; align-self: stretch; }

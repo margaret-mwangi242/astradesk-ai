@@ -4,7 +4,8 @@ import { api } from "../api";
 import type { WorkspaceOutlet } from "../components/WorkspaceLayout";
 import { timeAgo, useResource } from "../hooks";
 import { useLiveEvent } from "../live";
-import type { Channel, Conversation, ConversationDetail, Member, Message, SimulateResult } from "../types";
+import type { Channel, Conversation, ConversationDetail, Member, Message, SimulateResult, WaTemplate } from "../types";
+import { TemplateChoice, TemplatePicker } from "../components/TemplatePicker";
 
 const VIEWS = [
   ["all", "All open"],
@@ -89,6 +90,7 @@ function Thread({ base, id, onChange }: { base: string; id: string; onChange: ()
   const [text, setText] = useState("");
   const [customerText, setCustomerText] = useState("");
   const [isPrivate, setIsPrivate] = useState(false);
+  const [showTemplate, setShowTemplate] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
@@ -150,6 +152,12 @@ function Thread({ base, id, onChange }: { base: string; id: string; onChange: ()
         </div>
       </header>
 
+      {c.reply_window?.applies && <ReplyWindowBar window={c.reply_window} onTemplate={() => setShowTemplate(true)} />}
+      {showTemplate && (
+        <SendTemplate base={base} conversation={c} onClose={() => setShowTemplate(false)}
+          onSent={async () => { setShowTemplate(false); await conv.reload(); onChange(); }} />
+      )}
+
       <div className="messages">
         {c.messages.map((m) => <Bubble key={m.id} m={m} />)}
         <div ref={endRef} />
@@ -163,7 +171,10 @@ function Thread({ base, id, onChange }: { base: string; id: string; onChange: ()
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendAgent(e); } }} />
         <div className="row between">
           <label className="inline"><input type="checkbox" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} /> Private note</label>
-          <button className="btn primary small" disabled={busy || !text.trim()}>{isPrivate ? "Add note" : "Send"}</button>
+          <button className="btn primary small" disabled={busy || !text.trim() || (!isPrivate && c.reply_window?.applies === true && !c.reply_window.open)}
+            title={!isPrivate && c.reply_window?.applies && !c.reply_window.open ? "Outside WhatsApp's 24-hour window: send a template instead" : undefined}>
+            {isPrivate ? "Add note" : "Send"}
+          </button>
         </div>
       </form>
 
@@ -191,6 +202,52 @@ function Bubble({ m }: { m: Message }) {
       {m.sender_type === "ai" && m.meta?.facts && m.meta.facts.length > 0 && (
         <details className="facts"><summary>Verified facts used</summary><ul>{m.meta.facts.map((f, i) => <li key={i}>{f}</li>)}</ul></details>
       )}
+    </div>
+  );
+}
+
+function ReplyWindowBar({ window: w, onTemplate }: { window: NonNullable<ConversationDetail["reply_window"]>; onTemplate: () => void }) {
+  const hoursLeft = w.expires_at ? Math.max(0, (new Date(w.expires_at).getTime() - Date.now()) / 3600000) : 0;
+  return (
+    <div className={`banner window ${w.open ? "" : "closed"}`}>
+      {w.open
+        ? <>WhatsApp reply window open for {hoursLeft >= 1 ? `${Math.floor(hoursLeft)}h` : `${Math.ceil(hoursLeft * 60)} min`} more.</>
+        : <>Outside WhatsApp's 24-hour reply window: only template messages can reach this customer.</>}
+      <button className="btn small" onClick={onTemplate}>Send template</button>
+    </div>
+  );
+}
+
+function SendTemplate({ base, conversation, onClose, onSent }: { base: string; conversation: ConversationDetail; onClose: () => void; onSent: () => void }) {
+  const templates = useResource<WaTemplate[]>(`${base}/channels/${conversation.channel.id}/templates?sendable_only=true`);
+  const [choice, setChoice] = useState<TemplateChoice | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function send() {
+    if (!choice?.complete) return;
+    setBusy(true); setError(null);
+    try {
+      const m = await api<Message>(`${base}/conversations/${conversation.id}/template`, {
+        method: "POST", body: { template_id: choice.template.id, parameters: choice.values },
+      });
+      if (m.delivery_status === "failed") setError(`Not delivered: ${m.delivery_error}`);
+      else onSent();
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <div className="modal-bg" onClick={onClose}>
+      <div className="card modal form" onClick={(e) => e.stopPropagation()}>
+        <h2>Send a WhatsApp template to {conversation.contact.name}</h2>
+        {templates.data ? <TemplatePicker templates={templates.data} onChange={setChoice} /> : <p className="muted">Loading templates…</p>}
+        {error && <div className="error">{error}</div>}
+        <div className="row end">
+          <button className="btn ghost" onClick={onClose}>Cancel</button>
+          <button className="btn primary" disabled={busy || !choice?.complete} onClick={send}>{busy ? "Sending…" : "Send template"}</button>
+        </div>
+      </div>
     </div>
   );
 }

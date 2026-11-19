@@ -21,7 +21,7 @@ export interface Assistant {
 export interface Channel {
   id: string; type: string; name: string; status: string; is_mock: boolean; created_at: string;
   public_token: string | null; allowed_origins: string[]; embed_snippet: string | null; demo_url: string | null;
-  external_id: string | null; display_phone_number: string | null;
+  external_id: string | null; display_phone_number: string | null; business_account_id: string | null;
 }
 export interface Contact { id: string; name: string; email: string | null; phone: string | null }
 export interface Message {
@@ -36,7 +36,10 @@ export interface Conversation {
   assignee_id: string | null; assignee: { id: string; full_name: string } | null;
   last_message_at: string; created_at: string; last_message_preview: string | null;
 }
-export interface ConversationDetail extends Conversation { messages: Message[] }
+export interface ConversationDetail extends Conversation {
+  messages: Message[];
+  reply_window: { applies: boolean; open: boolean; expires_at: string | null } | null;
+}
 export interface SimulateResult { conversation: ConversationDetail; ai_reply: Message | null }
 export interface Notification {
   id: string; type: string; title: string; body: string; conversation_id: string | null; read: boolean; created_at: string;
@@ -73,4 +76,10 @@ export interface DailySummary {
 }
 export interface Integrations {
   whatsapp: { enabled: boolean; configured: boolean; webhook_url: string; allowed_phone_number_ids: string[]; graph_version: string };
+}
+export interface WaTemplate {
+  id: string; channel_id: string; name: string; language: string; category: string; status: string;
+  parameter_format: string; header_text: string | null; body_text: string; footer_text: string | null;
+  parameters: { part: "header" | "body"; key: string; example: string }[];
+  supported: boolean; unsupported_reason: string | null; synced_at: string; sendable: boolean; not_sendable_reason: string | null;
 }

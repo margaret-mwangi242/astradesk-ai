@@ -1,6 +1,6 @@
 # Implementation Progress
 
-_Last updated: 2026-11-19 (session 1). Branch `feature/milestone-1-core`: M1 = `ed7d4b5`, widget = `97fb36e`, team = `dc6b639`, live = `d489f01`, CSV = `3a2e157`, daily summary = `f3403a8`, weekly = `acfea8b`, settings = `84e24d6`; WhatsApp adapter (M3.1) is uncommitted._
+_Last updated: 2026-11-19 (session 1). Branch `feature/milestone-1-core`: M1 = `ed7d4b5`, widget = `97fb36e`, team = `dc6b639`, live = `d489f01`, CSV = `3a2e157`, daily summary = `f3403a8`, weekly = `acfea8b`, settings = `84e24d6`, WhatsApp = `496677f`; WhatsApp templates (M3.2) are uncommitted._
 
 ## Status: Milestone 1 complete and verified; Milestone 2 started
 A business owner can register, create one or more workspaces, build/approve a catalogue, configure the AI
@@ -12,7 +12,7 @@ assistant, run fictional customer conversations, and manage them in the unified 
 |---|---|
 | Config / security | `core/config.py` (settings), `core/security.py` (Argon2, JWT), `core/ratelimit.py` (login limiter) |
 | Models | `models/`: users, workspaces (+description), workspace_members, assistants (+tone, greeting, fallback, policies, auto-reply, handover keywords), products, product_variants, channels, contacts, conversations, messages, product_inquiries, notifications |
-| Migrations | `c816a8133d38` (original) -> `d6596bc77ad5` (catalogue/inbox/AI) -> `34284ce00441` (widget token) -> `58d7147afd0e` (invitations) -> `0103669504c9` (daily summaries) -> `553aacb59f27` (summary `period`, weekly) -> `df6183e487bd` (workspace report settings) -> `4376020f27de` (external ids, delivery status) |
+| Migrations | `c816a8133d38` (original) -> `d6596bc77ad5` (catalogue/inbox/AI) -> `34284ce00441` (widget token) -> `58d7147afd0e` (invitations) -> `0103669504c9` (daily summaries) -> `553aacb59f27` (summary `period`, weekly) -> `df6183e487bd` (workspace report settings) -> `4376020f27de` (external ids, delivery status) -> `c3a5eb3cfc0f` (whatsapp_templates) |
 | Tenancy | `api/deps.py`: `CurrentUser`, `WorkspaceCtx`, `get_scoped`, role checks |
 | Routes (`/api/...`) | `auth`, `workspaces`, `workspaces/{id}/products` (+`/approve`, `/mock-import`), `/assistant`, `/channels`, `/conversations` (+`/simulate`, `/{id}/simulate`, `/{id}/messages`), `/insights`, `/notifications` |
 | AI | `services/ai/engine.py` (grounded planner), `services/ai/providers.py` (local default, optional Gemini) |
@@ -41,7 +41,23 @@ channels, disconnect/reconnect).
     `delivery_status`, `delivery_error`.
   - Dashboard: "Connect WhatsApp" form when configured (else simulated), number shown on the channel, delivery
     ticks / "Not delivered: reason" on outgoing messages.
-  - Not built: template messages (needed outside 24 h), media download, Embedded Signup, sending read receipts.
+  - Not built: media download, Embedded Signup, sending read receipts.
+- DONE (code) M3.2 WhatsApp template messages (`services/wa_templates.py`, `api/routes/wa_templates.py`):
+  - Channel stores the WhatsApp Business Account ID (`config.waba_id`, set on connect or via PATCH `business_account_id`).
+  - Admin sync from `GET /{WABA}/message_templates` (cursor pagination, max 20 pages); local copy replaced; each template
+    analysed: supported subset = TEXT header (<=1 var), BODY, FOOTER, buttons without variables; positional `{{n}}`
+    (sent in numeric order) or NAMED (`parameter_name`). Only APPROVED + supported templates are sendable.
+  - `POST /conversations/{id}/template` (works outside the 24 h window), `POST /channels/{id}/whatsapp/start`
+    (business-initiated; requires `opt_in_confirmed`, E.164 phone; reuses contact/conversation; team-owned).
+    Rendered text stored as the outgoing message with `meta.template`; delivery status/failures as for other messages.
+    60 template sends per workspace per hour (spend guard).
+  - Webhook `message_template_status_update` updates status; APPROVED -> paused/disabled/etc. raises a notification.
+  - `ConversationDetail.reply_window {applies, open, expires_at}` for real WhatsApp conversations.
+  - Dashboard: reply-window bar + "Send template" modal (picker with variables and live preview, cost note); plain Send
+    disabled when the window is closed (private notes still allowed); Channels WhatsApp panel with WABA ID, Sync,
+    template table with "usable here" reasons, and "Message a customer first" with opt-in confirmation.
+  - Pricing note (Meta, checked 2026-11-19): template messages charged per delivery; service replies free only up to
+    1,000/number/month from 1 Oct 2026 - documented in docs/WHATSAPP_SETUP.md and shown in the UI.
 
 ## Milestone 4 progress
 - DONE M4.1 Daily summary (`services/summaries.py`, `api/routes/summaries.py`, `models/summary.py`):
@@ -156,6 +172,6 @@ channels, disconnect/reconnect).
 5. After the first local midnight (and the first Monday), confirm the daily/weekly alerts appear for a real workspace.
 6. Look at the weekly bar strip and the Settings page in a browser (light + dark) - not visually checked yet.
 7. When Meta credentials + a public HTTPS URL exist: follow docs/WHATSAPP_SETUP.md and test with Meta's test number.
-8. Remaining unblocked work: WhatsApp template messages (needs approved templates to test for real), M5 catalogue
-   intelligence, M6 mobile app. Everything else is blocked (see BLOCKERS.md).
+8. Remaining unblocked work: M5 catalogue intelligence, M6 mobile app, template media headers. Everything else is
+   blocked (see BLOCKERS.md). Real template testing needs approved templates in Meta's WhatsApp Manager.
 9. Move rate limiters and the event bus to shared infrastructure before running multiple workers.

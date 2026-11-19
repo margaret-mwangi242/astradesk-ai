@@ -22,7 +22,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import httpx
 
 API = "http://127.0.0.1:8000"
-PNID, SECRET, TOKEN = "1111122222", "e2e-secret", "e2e-token"
+PNID, SECRET, TOKEN, WABA = "1111122222", "e2e-secret", "e2e-token", "3333344444"
+TEMPLATES = {"data": [{"id": "9001", "name": "order_ready", "language": "en_US", "status": "APPROVED", "category": "UTILITY",
+                       "parameter_format": "POSITIONAL",
+                       "components": [{"type": "BODY", "text": "Hi {{1}}, your order {{2}} is ready.",
+                                       "example": {"body_text": [["Amina", "A1"]]}}]}]}
 received: list[dict] = []
 
 
@@ -35,7 +39,10 @@ class FakeGraph(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def do_GET(self):  # phone number lookup
+    def do_GET(self):  # phone number lookup / template list
+        if self.path.startswith(f"/v27.0/{WABA}/message_templates"):
+            ok = self.headers.get("Authorization") == f"Bearer {TOKEN}"
+            return self._reply(200 if ok else 401, TEMPLATES if ok else {"error": {"code": 190, "message": "bad token"}})
         ok = self.headers.get("Authorization") == f"Bearer {TOKEN}" and self.path.startswith(f"/v27.0/{PNID}")
         self._reply(200 if ok else 401, {"display_phone_number": "+254 700 111 222", "verified_name": "E2E Shop", "id": PNID}
                     if ok else {"error": {"code": 190, "message": "bad token"}})
@@ -109,6 +116,18 @@ def main():
         signed_post(c, st)
         msgs = c.get(f"{base}/conversations/{conv['id']}", headers=h).json()["messages"]
         check([m for m in msgs if m["sender_type"] == "agent"][-1]["delivery_status"] == "read", "read receipt applied")
+        # --- templates
+        c.patch(f"{base}/channels/{ch.json()['id']}", json={"business_account_id": WABA}, headers=h)
+        sy = c.post(f"{base}/channels/{ch.json()['id']}/templates/sync", headers=h).json()
+        check(sy == {"synced": 1, "removed": 0}, "templates synced from the (fake) Graph API")
+        tpl = c.get(f"{base}/channels/{ch.json()['id']}/templates", headers=h).json()[0]
+        tm = c.post(f"{base}/conversations/{conv['id']}/template", json={"template_id": tpl["id"], "parameters": {"1": "Akinyi", "2": "R-55"}}, headers=h).json()
+        sent = received[-1]["body"]
+        check(tm["delivery_status"] == "sent" and sent["type"] == "template" and sent["template"]["name"] == "order_ready"
+              and sent["template"]["components"][0]["parameters"][1]["text"] == "R-55", "template sent in a conversation")
+        st2 = c.post(f"{base}/channels/{ch.json()['id']}/whatsapp/start", json={"phone": "+254799888777", "contact_name": "Baraka",
+                     "template_id": tpl["id"], "parameters": {"1": "Baraka", "2": "R-56"}, "opt_in_confirmed": True}, headers=h)
+        check(st2.status_code == 201 and received[-1]["body"]["to"] == "+254799888777", "business-initiated conversation with a template")
         check(signed_post(c, {"object": "x"}).status_code == 200 and c.post("/api/webhooks/whatsapp", content=b"{}").status_code == 401,
               "unsigned webhook rejected")
     finally:

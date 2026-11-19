@@ -48,6 +48,10 @@ widget_messages_session = SlidingWindowLimiter(max_events=20, window_seconds=60)
 widget_messages_ip = SlidingWindowLimiter(max_events=60, window_seconds=60)  # messages per IP per minute
 
 
+# Paid WhatsApp template sends per workspace per hour (guards against accidental spend).
+template_sends = SlidingWindowLimiter(max_events=60, window_seconds=60 * 60)
+
+
 def reset_all() -> None:
-    for lim in (login_failures, widget_sessions, widget_messages_session, widget_messages_ip):
+    for lim in (login_failures, widget_sessions, widget_messages_session, widget_messages_ip, template_sends):
         lim.reset()

@@ -38,7 +38,7 @@ questions from verified data and hands the rest to a human.
 5. DONE: CSV catalogue import with preview, drafts, skip/update of duplicates.
 
 ### M3 — Messaging integrations (blocked on approvals, see BLOCKERS.md)
-WhatsApp Business Platform (DONE in code, off by default - see docs/WHATSAPP_SETUP.md) → Instagram/Messenger (Meta app review) → email (IMAP/SMTP) → TikTok.
+WhatsApp Business Platform incl. template messages (DONE in code, off by default - see docs/WHATSAPP_SETUP.md) → Instagram/Messenger (Meta app review) → email (IMAP/SMTP) → TikTok.
 Each needs: OAuth connect flow, webhook signature verification, outbound send, token refresh, disconnect alerts.
 Evaluate Chatwoot as an alternative channel layer (self-host + its API/webhooks) before building each adapter.
 

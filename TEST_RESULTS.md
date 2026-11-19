@@ -1,5 +1,20 @@
 # Test Results
 
+## 2026-11-19 — session 1, WhatsApp templates (M3.2)
+- Backend: **114 passed** (`tests/test_wa_templates.py` adds 10: analysis (positional ordering, named params with
+  examples, unsupported reasons incl. variable URL button and authentication), sync with pagination + removal of deleted
+  templates + sendable flags, sync rules (needs WABA id, digits only, admin-only, mock channel 422), positional template
+  sent outside the 24 h window with exact Graph payload and rendered inbox text, named template with header params,
+  validation (missing/blank/unknown params, pending, unsupported, other workspace 404, non-WhatsApp 422) with nothing
+  sent, Graph failure recorded + rate limit 429, business-initiated start (opt-in required, E.164, contact/conversation
+  reuse, reply lands in same conversation), status webhook pauses template + notification, reply-window flags).
+- Migration `c3a5eb3cfc0f`: upgrade -> downgrade -> upgrade OK; no drift.
+- Frontend: `tsc -b` 0 errors, `vite build` OK.
+- Cross-process `scripts/whatsapp_e2e.py`: **12/12** (adds template sync, template send, business-initiated template).
+- Regular smoke (WhatsApp off): **50/50**.
+- Note: full-suite wall time on this machine was 6 min this run (it varies 1-6 min); the template file alone takes ~60 s.
+- Not tested: real Meta templates (none approved/available), the template UI in a browser.
+
 ## 2026-11-19 — session 1, WhatsApp adapter (M3.1)
 - Backend: **104 passed** (`tests/test_whatsapp.py` adds 15, all Graph calls to a mock transport: off by default (404/409,
   simulated fallback, no secrets exposed), verify handshake, connect rules (allow-list, bad id, Meta lookup failure,

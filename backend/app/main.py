@@ -17,6 +17,7 @@ from app.api.routes import (
     products,
     summaries,
     team,
+    wa_templates,
     webhooks,
     widget,
     workspaces,
@@ -75,6 +76,7 @@ for r in (auth, workspaces, products, assistant, channels, conversations, insigh
     app.include_router(r.router, prefix="/api")
 app.include_router(team.router)
 app.include_router(webhooks.router)
+app.include_router(wa_templates.router)
 app.include_router(events.router)
 app.include_router(widget.api)
 app.include_router(widget.assets)

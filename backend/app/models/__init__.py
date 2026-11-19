@@ -8,6 +8,7 @@ from app.models.conversation import Contact, Conversation, Message
 from app.models.insight import Notification, ProductInquiry
 from app.models.invitation import Invitation
 from app.models.summary import DailySummary
+from app.models.wa_template import WhatsAppTemplate
 
 __all__ = [
     "User",
@@ -24,4 +25,5 @@ __all__ = [
     "Notification",
     "Invitation",
     "DailySummary",
+    "WhatsAppTemplate",
 ]

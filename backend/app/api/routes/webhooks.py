@@ -11,6 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from app.api.deps import CurrentUser, DbSession
 from app.core.config import settings
 from app.services import messaging
+from app.services import wa_templates
 from app.services import whatsapp as wa
 
 log = logging.getLogger(__name__)
@@ -68,6 +69,16 @@ async def whatsapp_webhook(request: Request, db: DbSession):
             db.rollback()
             r = "error"
         outcomes[f"status_{r}"] = outcomes.get(f"status_{r}", 0) + 1
+    for value in wa.parse_template_updates(payload):
+        try:
+            n = wa_templates.apply_status_update(db, value)
+            db.commit()
+            r = "updated" if n else "unknown"
+        except Exception:
+            log.exception("template status update failed")
+            db.rollback()
+            r = "error"
+        outcomes[f"template_{r}"] = outcomes.get(f"template_{r}", 0) + 1
     # Always 200 once the signature is valid, otherwise Meta keeps retrying for up to 7 days.
     return Response(content=json.dumps({"ok": True, "outcomes": outcomes}), media_type="application/json")
 

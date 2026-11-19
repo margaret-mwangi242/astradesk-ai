@@ -3,7 +3,8 @@ import { useOutletContext } from "react-router-dom";
 import { api } from "../api";
 import type { WorkspaceOutlet } from "../components/WorkspaceLayout";
 import { useResource } from "../hooks";
-import type { Channel, Integrations } from "../types";
+import type { Channel, Integrations, WaTemplate } from "../types";
+import { TemplateChoice, TemplatePicker } from "../components/TemplatePicker";
 
 const TYPES: [string, string, string][] = [
   ["website", "Website chat", "Live: paste the embed code on your website and visitors can chat with your assistant."],
@@ -74,6 +75,9 @@ export function ChannelsPage() {
       </table>
 
       {websites.map((c) => <WebsiteWidget key={c.id} channel={c} base={base} onChange={channels.reload} />)}
+      {channels.data?.filter((c) => c.type === "whatsapp" && !c.is_mock).map((c) => (
+        <WhatsAppPanel key={c.id} channel={c} base={base} canAdmin={workspace.role === "owner" || workspace.role === "admin"} onChange={channels.reload} />
+      ))}
 
       <form className="card form" onSubmit={add}>
         <h2>Add a channel</h2>
@@ -144,6 +148,92 @@ function WebsiteWidget({ channel, base, onChange }: { channel: Channel; base: st
         </button>
       </div>
       {msg && <div className={msg.ok ? "success" : "error"}>{msg.text}</div>}
+    </section>
+  );
+}
+
+function WhatsAppPanel({ channel, base, canAdmin, onChange }: { channel: Channel; base: string; canAdmin: boolean; onChange: () => void }) {
+  const templates = useResource<WaTemplate[]>(`${base}/channels/${channel.id}/templates`);
+  const [waba, setWaba] = useState(channel.business_account_id || "");
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [phone, setPhone] = useState("");
+  const [name, setName] = useState("");
+  const [optIn, setOptIn] = useState(false);
+  const [choice, setChoice] = useState<TemplateChoice | null>(null);
+  const [pickerKey, setPickerKey] = useState(0);
+
+  async function run(fn: () => Promise<unknown>, ok: string | ((r: unknown) => string)) {
+    setBusy(true); setMsg(null);
+    try { const r = await fn(); setMsg({ ok: true, text: typeof ok === "string" ? ok : ok(r) }); }
+    catch (e) { setMsg({ ok: false, text: (e as Error).message }); }
+    finally { setBusy(false); }
+  }
+
+  function start(e: FormEvent) {
+    e.preventDefault();
+    if (!choice?.complete || !optIn) return;
+    run(async () => {
+      const conv = await api<{ messages: { delivery_status: string | null; delivery_error: string | null }[] }>(`${base}/channels/${channel.id}/whatsapp/start`, {
+        method: "POST",
+        body: { phone: phone.trim(), contact_name: name, template_id: choice.template.id, parameters: choice.values, opt_in_confirmed: optIn },
+      });
+      const last = conv.messages[conv.messages.length - 1];
+      if (last?.delivery_status === "failed") throw new Error(`Not delivered: ${last.delivery_error}`);
+      setPhone(""); setName(""); setOptIn(false); setChoice(null); setPickerKey((k) => k + 1);
+    }, "Template sent. The conversation is in the inbox.");
+  }
+
+  return (
+    <section className="card form">
+      <h2>WhatsApp: {channel.name}{channel.display_phone_number && <span className="muted small"> · {channel.display_phone_number}</span>}</h2>
+      <p className="muted small">
+        Replies are free-form within 24 hours of the customer's last message; after that, or to message someone first, use an
+        approved template. Templates are created and approved in Meta's WhatsApp Manager, then synced here.
+        Meta charges per delivered template message, and ordinary replies beyond 1,000 per number per month (from Oct 2026).
+      </p>
+      {canAdmin && (
+        <div className="row">
+          <label className="grow">WhatsApp Business Account ID
+            <input value={waba} onChange={(e) => setWaba(e.target.value)} inputMode="numeric" pattern="\d{5,30}" placeholder="From WhatsApp Manager / API Setup" />
+          </label>
+          <button type="button" className="btn small" disabled={busy || !/^\d{5,30}$/.test(waba)}
+            onClick={() => run(async () => { await api(`${base}/channels/${channel.id}`, { method: "PATCH", body: { business_account_id: waba } }); onChange(); }, "Saved.")}>Save</button>
+          <button type="button" className="btn small" disabled={busy || !channel.business_account_id}
+            onClick={() => run(async () => { const r = await api<{ synced: number; removed: number }>(`${base}/channels/${channel.id}/templates/sync`, { method: "POST" }); await templates.reload(); return r; },
+              (r) => { const x = r as { synced: number; removed: number }; return `Synced ${x.synced} template(s)${x.removed ? `, removed ${x.removed}` : ""}.`; })}>
+            Sync templates
+          </button>
+        </div>
+      )}
+      {templates.data && templates.data.length > 0 && (
+        <table className="table">
+          <thead><tr><th>Template</th><th>Category</th><th>Status</th><th>Usable here</th></tr></thead>
+          <tbody>
+            {templates.data.map((t) => (
+              <tr key={t.id}>
+                <td><strong>{t.name}</strong> <span className="muted small">{t.language}</span><div className="muted small ellipsis" style={{ maxWidth: 320 }}>{t.body_text}</div></td>
+                <td>{t.category.toLowerCase()}</td>
+                <td><span className={`chip ${t.status === "APPROVED" ? "ok" : "warn"}`}>{t.status.toLowerCase()}</span></td>
+                <td className="small">{t.sendable ? "Yes" : <span className="muted">{t.not_sendable_reason}</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      <form className="form" onSubmit={start}>
+        <h3>Message a customer first</h3>
+        <div className="row">
+          <label className="grow">Customer's WhatsApp number<input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+254712345678" pattern="\+[1-9]\d{7,14}" required /></label>
+          <label className="grow">Name (optional)<input value={name} onChange={(e) => setName(e.target.value)} maxLength={150} /></label>
+        </div>
+        {templates.data && <TemplatePicker key={pickerKey} templates={templates.data} onChange={setChoice} />}
+        <label className="inline"><input type="checkbox" checked={optIn} onChange={(e) => setOptIn(e.target.checked)} required />
+          This customer agreed to receive WhatsApp messages from us (required by WhatsApp's policy)</label>
+        {msg && <div className={msg.ok ? "success" : "error"}>{msg.text}</div>}
+        <div className="row end"><button className="btn primary" disabled={busy || !choice?.complete || !optIn}>Send template</button></div>
+      </form>
     </section>
   );
 }

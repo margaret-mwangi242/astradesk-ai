@@ -13,11 +13,13 @@ from app.schemas.conversation import (
     ConversationOut,
     ConversationUpdate,
     MessageOut,
+    ReplyWindow,
     SimulateMessage,
     SimulateResult,
     SimulateStart,
 )
 from app.services import conversations as svc
+from app.services import whatsapp as wa
 from app.services.messaging import deliver
 
 router = APIRouter(prefix="/workspaces/{workspace_id}/conversations", tags=["conversations"])
@@ -40,7 +42,14 @@ def load_conversation(db: Session, workspace_id: UUID, conversation_id: UUID) ->
 
 
 def detail(conv: Conversation) -> ConversationDetail:
-    return ConversationDetail.model_validate(conv)
+    out = ConversationDetail.model_validate(conv)
+    if conv.channel.type == "whatsapp" and not conv.channel.is_mock:
+        last_in = max((m.created_at for m in conv.messages if m.message_type == "incoming"), default=None)
+        expires = last_in + wa.SERVICE_WINDOW if last_in else None
+        out.reply_window = ReplyWindow(applies=True, open=wa.within_service_window(last_in), expires_at=expires)
+    else:
+        out.reply_window = ReplyWindow(applies=False, open=True, expires_at=None)
+    return out
 
 
 @router.get("", response_model=list[ConversationOut])

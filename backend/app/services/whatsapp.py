@@ -148,6 +148,18 @@ def parse_webhook(payload: dict) -> tuple[list[InboundMessage], list[StatusUpdat
     return messages, statuses
 
 
+def parse_template_updates(payload: dict) -> list[dict]:
+    """Values of `message_template_status_update` changes."""
+    out: list[dict] = []
+    if not isinstance(payload, dict) or payload.get("object") != "whatsapp_business_account":
+        return out
+    for entry in payload.get("entry") or []:
+        for change in (entry or {}).get("changes") or []:
+            if (change or {}).get("field") == "message_template_status_update" and isinstance(change.get("value"), dict):
+                out.append(change["value"])
+    return out
+
+
 # --------------------------------------------------------------------------- outbound
 
 
@@ -219,3 +231,57 @@ def within_service_window(last_customer_message_at: datetime | None, now: dateti
         return False
     now = now or datetime.now(timezone.utc)
     return now - last_customer_message_at < SERVICE_WINDOW
+
+
+# --------------------------------------------------------------------------- templates
+
+MAX_TEMPLATE_PAGES = 20
+
+
+def list_templates(waba_id: str) -> list[dict]:
+    """All templates of a WhatsApp Business Account (follows cursor pagination)."""
+    if not is_configured():
+        raise WhatsAppError("WhatsApp integration is not enabled on this server")
+    fields = "id,name,language,status,category,components,parameter_format"
+    out: list[dict] = []
+    params: dict = {"fields": fields, "limit": 100}
+    try:
+        with _client() as c:
+            for _ in range(MAX_TEMPLATE_PAGES):
+                resp = c.get(f"/{waba_id}/message_templates", params=params)
+                if resp.status_code >= 400:
+                    raise WhatsAppError(_error_text(resp))
+                body = resp.json()
+                out.extend(x for x in body.get("data") or [] if isinstance(x, dict))
+                after = ((body.get("paging") or {}).get("cursors") or {}).get("after")
+                if not after or not (body.get("paging") or {}).get("next"):
+                    break
+                params = {"fields": fields, "limit": 100, "after": after}
+    except httpx.HTTPError as exc:
+        raise WhatsAppError(f"network error: {exc.__class__.__name__}") from exc
+    return out
+
+
+def send_template(phone_number_id: str, recipient_key: str, name: str, language: str, components: list[dict]) -> str:
+    """Send an approved template. Returns the WhatsApp message id. Raises WhatsAppError."""
+    if not is_configured():
+        raise WhatsAppError("WhatsApp integration is not enabled on this server")
+    template: dict = {"name": name, "language": {"code": language}}
+    if components:
+        template["components"] = components
+    payload: dict = {"messaging_product": "whatsapp", "recipient_type": "individual", "type": "template", "template": template}
+    if recipient_key.startswith(BSUID_PREFIX):
+        payload["recipient"] = recipient_key[len(BSUID_PREFIX):]
+    else:
+        payload["to"] = recipient_key if recipient_key.startswith("+") else f"+{recipient_key}"
+    try:
+        with _client() as c:
+            resp = c.post(f"/{phone_number_id}/messages", json=payload)
+    except httpx.HTTPError as exc:
+        raise WhatsAppError(f"network error: {exc.__class__.__name__}") from exc
+    if resp.status_code >= 400:
+        raise WhatsAppError(_error_text(resp))
+    try:
+        return str(resp.json()["messages"][0]["id"])
+    except (ValueError, KeyError, IndexError, TypeError) as exc:
+        raise WhatsAppError("unexpected response from WhatsApp") from exc

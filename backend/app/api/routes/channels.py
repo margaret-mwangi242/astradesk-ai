@@ -31,6 +31,7 @@ def channel_out(ch: Channel) -> ChannelOut:
     out = ChannelOut.model_validate(ch)
     out.allowed_origins = list((ch.config or {}).get("allowed_origins", []))
     out.display_phone_number = (ch.config or {}).get("display_phone_number")
+    out.business_account_id = (ch.config or {}).get("waba_id")
     if ch.type == "website" and ch.public_token:
         out.embed_snippet = embed_snippet(ch.public_token)
         out.demo_url = f"{settings.PUBLIC_BASE_URL.rstrip('/')}/widget/demo?token={ch.public_token}"
@@ -91,7 +92,7 @@ def _connect_whatsapp(payload: ChannelCreate, ctx, db) -> ChannelOut:
         status="connected",
         is_mock=False,
         external_id=pnid,
-        config={k: v for k, v in info.items() if v},
+        config={**{k: v for k, v in info.items() if v}, **({"waba_id": payload.business_account_id} if payload.business_account_id else {})},
     )
     db.add(ch)
     db.commit()
@@ -105,6 +106,10 @@ def update_channel(channel_id: UUID, payload: ChannelUpdate, ctx: WorkspaceCtx, 
     ch = get_scoped(db, Channel, channel_id, ctx.id, "Channel")
     if payload.name is not None:
         ch.name = payload.name
+    if payload.business_account_id is not None:
+        if ch.type != "whatsapp" or ch.is_mock:
+            raise HTTPException(422, "The business account ID applies to connected WhatsApp channels only")
+        ch.config = {**(ch.config or {}), "waba_id": payload.business_account_id}
     if payload.allowed_origins is not None:
         if ch.type != "website":
             raise HTTPException(422, "Allowed origins apply to website channels only")

@@ -13,6 +13,8 @@ class ChannelCreate(BaseModel):
     name: str = Field(min_length=1, max_length=150)
     # WhatsApp (real connection): the Cloud API phone-number ID from Meta's API Setup page.
     phone_number_id: str | None = Field(default=None, pattern=r"^\d{5,30}$")
+    # WhatsApp Business Account ID (needed to sync message templates).
+    business_account_id: str | None = Field(default=None, pattern=r"^\d{5,30}$")
 
 
 class ChannelUpdate(BaseModel):
@@ -20,6 +22,7 @@ class ChannelUpdate(BaseModel):
     status: Literal["connected", "disconnected"] | None = None
     # Website widget only: sites allowed to embed the chat. Empty list = any site.
     allowed_origins: list[str] | None = Field(default=None, max_length=20)
+    business_account_id: str | None = Field(default=None, pattern=r"^\d{5,30}$")
 
     @field_validator("allowed_origins")
     @classmethod
@@ -48,6 +51,7 @@ class ChannelOut(BaseModel):
     public_token: str | None = None
     allowed_origins: list[str] = []
     display_phone_number: str | None = None
+    business_account_id: str | None = None
     embed_snippet: str | None = None
     demo_url: str | None = None
 
@@ -103,8 +107,15 @@ class ConversationOut(BaseModel):
     last_message_preview: str | None = None
 
 
+class ReplyWindow(BaseModel):
+    applies: bool  # only real WhatsApp conversations have a 24 h service window
+    open: bool
+    expires_at: datetime | None
+
+
 class ConversationDetail(ConversationOut):
     messages: list[MessageOut]
+    reply_window: ReplyWindow | None = None
 
 
 class AgentReply(BaseModel):
@@ -134,3 +145,35 @@ class SimulateMessage(BaseModel):
 class SimulateResult(BaseModel):
     conversation: ConversationDetail
     ai_reply: MessageOut | None
+
+
+class TemplateOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    channel_id: UUID
+    name: str
+    language: str
+    category: str
+    status: str
+    parameter_format: str
+    header_text: str | None
+    body_text: str
+    footer_text: str | None
+    parameters: list[dict]
+    supported: bool
+    unsupported_reason: str | None
+    synced_at: datetime
+    sendable: bool = False
+    not_sendable_reason: str | None = None
+
+
+class TemplateSend(BaseModel):
+    template_id: UUID
+    parameters: dict[str, str] = Field(default_factory=dict, max_length=50)
+
+
+class WhatsAppStart(TemplateSend):
+    phone: str = Field(pattern=r"^\+[1-9]\d{7,14}$", description="E.164, e.g. +254712345678")
+    contact_name: str = Field(default="", max_length=150)
+    opt_in_confirmed: bool = Field(description="The customer agreed to receive WhatsApp messages from this business")
