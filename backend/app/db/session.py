@@ -14,3 +14,8 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+def get_session_factory():
+    """For long-lived endpoints (SSE) that must not hold a session for their whole lifetime."""
+    return SessionLocal

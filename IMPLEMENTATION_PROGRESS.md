@@ -1,6 +1,6 @@
 # Implementation Progress
 
-_Last updated: 2026-11-19 (session 1). Branch `feature/milestone-1-core`: M1 = `ed7d4b5`, website widget = `97fb36e`; team invitations (M2.3) are uncommitted._
+_Last updated: 2026-11-19 (session 1). Branch `feature/milestone-1-core`: M1 = `ed7d4b5`, widget = `97fb36e`, team = `dc6b639`; live updates (M2.4) are uncommitted._
 
 ## Status: Milestone 1 complete and verified; Milestone 2 started
 A business owner can register, create one or more workspaces, build/approve a catalogue, configure the AI
@@ -37,6 +37,17 @@ channels, disconnect/reconnect).
   - `/widget/demo?token=...` is a labelled fictional store page for testing.
   - Dashboard Channels page: embed code + copy, open test page, allowed websites, regenerate code.
   - Migration `34284ce00441` adds `channels.public_token` (unique).
+- DONE M2.4 Live updates (Server-Sent Events):
+  - `core/events.py`: in-process `EventBus` + SQLAlchemy `after_flush`/`after_commit` hooks that turn new/changed
+    Message, Conversation and Notification rows into *hint* events (ids/types only, no content), published only after
+    commit, dropped on rollback. Keys `ws:{workspace}` (dashboard) and `conv:{conversation}` (visitor; public messages only).
+  - `api/routes/events.py`: `GET /api/workspaces/{id}/events` (bearer auth, membership re-checked every 60 s) and
+    `GET /api/public/widget/{token}/events` (`X-Widget-Session`). Auth uses a short-lived session from
+    `get_session_factory` (no DB connection held while streaming). 15 s heartbeats, streams end after 5 min and clients
+    reconnect, max 50 streams per key.
+  - Dashboard: `src/live.ts` (fetch-stream reader, backoff reconnect, `resync` on (re)connect, debounced `useLiveEvent`);
+    inbox list/thread, alerts badge and overview refresh on events; fallback polling slowed to 60 s; "Live" dot in sidebar.
+  - Widget: `frame.js` opens the visitor stream and fetches messages on hints; fallback poll 30 s (was 4 s).
 - DONE M2.3 Team invitations and assignment (`api/routes/team.py`, `models/invitation.py`):
   - Members list (any member), role change admin<->member (owner only; owner role fixed), remove (admin+ removes lower
     roles; anyone but the owner can leave; their conversations are unassigned).
@@ -65,10 +76,13 @@ channels, disconnect/reconnect).
 - For real websites the backend must be publicly reachable over HTTPS (`PUBLIC_BASE_URL`); not deployed, by instruction.
 - The widget's browser JS (`frame.js`, `loader.js`) passed `node --check` and its HTTP API is covered by tests and the
   smoke script, but it has not been exercised in a real browser this session.
+- Live updates, like rate limits, are in-process: with several workers/instances, switch `EventBus.publish` to
+  PostgreSQL `LISTEN/NOTIFY` (or Redis) so events reach streams held by other processes.
+- Run uvicorn with `--timeout-graceful-shutdown 5` so open streams don't delay restarts.
 - Rate limits are per process (in-memory) and use the direct client IP; behind a proxy run uvicorn with `--proxy-headers`.
 - Invitation tokens travel in the URL path, so they can appear in server access logs and browser history; they are
   single-use and expire in 7 days. Consider POST-based token exchange if logs are shipped anywhere.
-- No live updates (polling every 10-15s), mobile app, scheduled reports.
+- No mobile app or scheduled reports.
 - The UI has been verified by typecheck, production build and the HTTP smoke test through the dev proxy, **not** by
   clicking through it in a browser in this session.
 - Product matching is keyword-based (stemming, colour/size extraction); synonyms ("trousers" vs "jeans") are not handled; owners should add tags.
@@ -76,6 +90,6 @@ channels, disconnect/reconnect).
 ## Exact next steps
 1. Open the widget test page in a browser and confirm the chat bubble, AI reply and team reply polling work.
 2. Click through the Team page and an invite link in a browser (second browser profile for the invitee).
-3. M2.4 Replace polling with SSE (dashboard + widget).
-4. Move rate limiters to a shared store before running multiple workers.
-5. M2.5 CSV catalogue import.
+3. Open two dashboard tabs + the widget test page and watch messages appear live in a browser.
+4. M2.5 CSV catalogue import.
+5. Move rate limiters and the event bus to shared infrastructure before running multiple workers.

@@ -2,6 +2,7 @@ import { NavLink, Outlet, useNavigate, useParams } from "react-router-dom";
 import { useEffect } from "react";
 import { useAuth } from "../auth";
 import { useResource } from "../hooks";
+import { useLiveEvent, useLiveStream } from "../live";
 import type { Notification, Workspace } from "../types";
 
 export interface WorkspaceOutlet { workspace: Workspace; base: string; refreshNotifications: () => void }
@@ -14,9 +15,11 @@ export function WorkspaceLayout() {
   const { data: workspace, error } = useResource<Workspace>(base);
   const notes = useResource<Notification[]>(`${base}/notifications?unread_only=true`);
 
-  // Light polling so new handovers show up without a refresh.
+  const live = useLiveStream(workspaceId);
+  useLiveEvent((e) => { if (e.type === "notification.created" || e.type === "resync") notes.reload(); });
+  // Slow fallback refresh in case the live connection is down.
   useEffect(() => {
-    const t = setInterval(() => notes.reload(), 15000);
+    const t = setInterval(() => notes.reload(), 60000);
     return () => clearInterval(t);
   }, [notes.reload]);
 
@@ -38,6 +41,9 @@ export function WorkspaceLayout() {
           <NavLink to="team">Team</NavLink>
         </nav>
         <div className="sidebar-foot">
+          <span className={`live-dot ${live}`} title={live === "live" ? "Live updates on" : "Live updates reconnecting; refreshing every minute"}>
+            {live === "live" ? "Live" : live === "connecting" ? "Connecting…" : "Reconnecting…"}
+          </span>
           <span className="muted">{user?.full_name}</span>
           <button className="btn ghost small" onClick={logout}>Sign out</button>
         </div>

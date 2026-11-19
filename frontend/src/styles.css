@@ -118,3 +118,7 @@ label.inline input { width: auto; }
 .code { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin: 0; font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-all; }
 a.btn { text-decoration: none; display: inline-block; }
 select.assignee { width: auto; padding: 4px 8px; font-size: 13px; }
+.live-dot { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.live-dot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.live-dot.live::before { background: #2fa05a; }
+.live-dot.offline::before { background: #d08a00; }

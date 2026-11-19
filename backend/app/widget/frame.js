@@ -64,8 +64,55 @@
       if (e.status === 401) { session = null; setSession(null); stopPolling(); }
     });
   }
-  function startPolling() { stopPolling(); pollTimer = setInterval(poll, 4000); }
-  function stopPolling() { if (pollTimer) clearInterval(pollTimer); pollTimer = null; }
+  // Live updates: a fetch-streamed SSE connection signals new messages; a slow poll is the fallback.
+  var streamAbort = null, streamAttempt = 0, streamTimer = null;
+
+  function openStream() {
+    if (!session || streamAbort || !window.ReadableStream || !window.TextDecoder) return;
+    streamAbort = new AbortController();
+    var mine = streamAbort;
+    fetch(api + "/events", { headers: { "X-Widget-Session": session, "Accept": "text/event-stream" }, signal: mine.signal })
+      .then(function (r) {
+        if (r.status === 401) { session = null; setSession(null); stopPolling(); throw new Error("expired"); }
+        if (!r.ok || !r.body) throw new Error("stream " + r.status);
+        var reader = r.body.getReader(), decoder = new TextDecoder(), buffer = "";
+        function pump() {
+          return reader.read().then(function (res) {
+            if (res.done) return;
+            buffer += decoder.decode(res.value, { stream: true });
+            var idx;
+            while ((idx = buffer.indexOf("\n\n")) >= 0) {
+              var block = buffer.slice(0, idx); buffer = buffer.slice(idx + 2);
+              if (block.indexOf("event: ready") === 0) { streamAttempt = 0; poll(); }
+              else if (block.indexOf("event: message") === 0) { poll(); }
+            }
+            return pump();
+          });
+        }
+        return pump();
+      })
+      .catch(function () {})
+      .then(function () {
+        if (streamAbort === mine) streamAbort = null;
+        if (!session) return;
+        streamAttempt += 1;
+        var delay = Math.min(30000, 1000 * Math.pow(2, Math.min(streamAttempt - 1, 5)));
+        streamTimer = setTimeout(openStream, streamAttempt === 1 ? 500 : delay);
+      });
+  }
+
+  function startPolling() {
+    stopPolling();
+    pollTimer = setInterval(poll, 30000);
+    openStream();
+  }
+  function stopPolling() {
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = null;
+    if (streamTimer) clearTimeout(streamTimer);
+    streamTimer = null;
+    if (streamAbort) { var a = streamAbort; streamAbort = null; a.abort(); }
+  }
 
   function submit(ev) {
     ev.preventDefault();

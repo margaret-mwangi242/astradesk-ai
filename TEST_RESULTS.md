@@ -1,5 +1,16 @@
 # Test Results
 
+## 2026-11-19 — session 1, live updates (M2.4)
+- Backend: **58 passed** (`tests/test_live_events.py` adds 7: commit publishes dashboard + visitor hints with no content,
+  private note not signalled to visitor, handover -> notification event, rollback publishes nothing, stream auth
+  (401/404 incl. dashboard token misused as widget session), real streamed event on the dashboard stream and on the
+  widget stream).
+- Frontend: `tsc -b` 0 errors, `vite build` OK. Widget `frame.js`: `node --check` OK.
+- Smoke script: **39/39 checks passed** against running servers (adds 5: both streams connect - dashboard stream
+  *through the Vite proxy* - dashboard event for a visitor message in ~240 ms (includes AI reply generation),
+  visitor hint for a team reply in ~50 ms, private note produces no visitor event).
+- Not tested: live updates in a real browser.
+
 ## 2026-11-19 — session 1, team invitations (M2.3)
 - Backend: **51 passed** (`tests/test_team.py` adds 8: invite -> preview -> accept, single use, email must match + auth
   required, invalid/revoked/expired tokens, token stored hashed, re-invite replaces pending, existing member 409,
@@ -7,7 +18,7 @@
   assignment incl. non-member rejected, explicit-null unassign, removal unassigns).
 - Migration `58d7147afd0e`: upgrade -> downgrade -> upgrade OK; `alembic check` no drift.
 - Frontend: `tsc -b` 0 errors, `vite build` OK.
-- Smoke script: **35/35 checks passed** (adds 8: invitation link, `/invite/:token` route served, preview, invitee
+- Smoke script: **34/34 checks passed** (adds 8: invitation link, `/invite/:token` route served, preview, invitee
   registers + accepts, members list, assign, teammate's "mine" view, member blocked from invitations).
 - Not tested: Team/Invite pages in a real browser.
 
@@ -19,7 +30,7 @@
 - Migration `34284ce00441`: upgrade -> downgrade -> upgrade OK; `alembic check` no drift.
 - Frontend: `tsc -b` 0 errors, `vite build` OK.
 - Widget JS: `node --check` OK for `loader.js` and `frame.js`.
-- Smoke script: **27/27 checks passed** (adds 10 widget checks: live channel, demo page, loader/frame/frame.js, CSP,
+- Smoke script: **26/26 checks passed** (adds 9 widget checks: live channel, demo page, loader/frame/frame.js, CSP,
   config, visitor AI reply "Yes! We have Blue Straight Jeans for KSh 1,400...", inbox shows visitor, visitor polls team reply).
 - Not tested: the widget UI in a real browser.
 
@@ -44,7 +55,7 @@
 `npx tsc -b`: 0 errors. `npx vite build`: OK (198 kB JS / 63 kB gzip).
 
 ### End-to-end smoke — `backend/scripts/smoke_test.py` (through the Vite proxy at :5173)
-All 18 checks passed: frontend serves, register, workspace, mock import + approve, assistant config, in-stock reply
+All 17 checks passed: frontend serves, register, workspace, mock import + approve, assistant config, in-stock reply
 ("Yes! We have Black Skinny Jeans in size 28 for KSh 1,500…"), alternative recommendation, handover, inbox
 needs-human view, agent reply, resolve, insights, cleanup.
 

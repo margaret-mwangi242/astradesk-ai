@@ -7,6 +7,8 @@ Creates a uniquely named fictional account and workspace, then deletes the works
 """
 
 import sys
+import threading
+import time
 import uuid
 
 import httpx
@@ -15,6 +17,42 @@ BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:5173").rstrip("/
 BACKEND = (sys.argv[2] if len(sys.argv) > 2 else "http://127.0.0.1:8000").rstrip("/")
 c = httpx.Client(base_url=BASE, timeout=30)
 visitor = httpx.Client(base_url=BACKEND, timeout=30)  # website visitors talk to the backend origin
+
+
+class StreamWatcher:
+    """Reads an SSE stream in a background thread and records (event, data, time)."""
+
+    def __init__(self, client, url, headers):
+        self.events, self.ready = [], threading.Event()
+        self._stop = False
+        self._t = threading.Thread(target=self._run, args=(client, url, headers), daemon=True)
+        self._t.start()
+        check(self.ready.wait(10), f"stream connected: {url}")
+
+    def _run(self, client, url, headers):
+        with client.stream("GET", url, headers=headers, timeout=None) as r:
+            name = None
+            for line in r.iter_lines():
+                if self._stop:
+                    return
+                if line.startswith("event: "):
+                    name = line[7:]
+                elif line.startswith("data: "):
+                    if name == "ready":
+                        self.ready.set()
+                    self.events.append((name, line[6:], time.monotonic()))
+
+    def wait_for(self, name, since, timeout=5.0):
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            for n, data, t in self.events:
+                if n == name and t >= since:
+                    return t - since
+            time.sleep(0.02)
+        return None
+
+    def stop(self):
+        self._stop = True
 
 
 def check(cond, msg):
@@ -84,6 +122,22 @@ check(wconv["contact"]["name"] == "Otieno", "widget conversation appears in dash
 c.post(f"{base}/conversations/{wconv['id']}/messages", json={"content": "Hello Otieno, Jane here."}, headers=h)
 polled = visitor.get(f"{wapi}/messages", headers=sess).json()["messages"]
 check(polled[-1] == {**polled[-1], "role": "agent", "content": "Hello Otieno, Jane here."}, "visitor receives team reply by polling")
+
+# --- Live updates --------------------------------------------------------------
+dash = StreamWatcher(httpx.Client(base_url=BASE), f"{base}/events", h)  # through the Vite proxy
+vis = StreamWatcher(httpx.Client(base_url=BACKEND), f"{wapi}/events", sess)
+t0 = time.monotonic()
+visitor.post(f"{wapi}/messages", json={"content": "Do you have dresses?"}, headers=sess)
+lat = dash.wait_for("conversation.updated", t0)
+check(lat is not None, f"dashboard receives live event for visitor message ({lat and round(lat*1000)} ms)")
+t1 = time.monotonic()
+c.post(f"{base}/conversations/{wconv['id']}/messages", json={"content": "Live reply from Jane"}, headers=h)
+lat = vis.wait_for("message", t1)
+check(lat is not None, f"visitor stream receives live hint for team reply ({lat and round(lat*1000)} ms)")
+t2 = time.monotonic()
+c.post(f"{base}/conversations/{wconv['id']}/messages", json={"content": "private", "is_private": True}, headers=h)
+check(vis.wait_for("message", t2, timeout=1.5) is None, "private note does NOT signal the visitor")
+dash.stop(); vis.stop()
 
 # --- Team invitations & assignment -------------------------------------------
 mate_email = f"mate-{uuid.uuid4().hex[:8]}@example.com"

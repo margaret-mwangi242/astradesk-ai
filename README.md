@@ -13,7 +13,7 @@ py -3.13 -m venv .venv-win            # first time
 .venv-win\Scripts\pip install -r requirements.txt
 copy .env.example .env                # first time; set DATABASE_URL and JWT_SECRET
 .venv-win\Scripts\alembic upgrade head
-.venv-win\Scripts\python -m uvicorn app.main:app --reload --port 8000
+.venv-win\Scripts\python -m uvicorn app.main:app --reload --port 8000 --timeout-graceful-shutdown 5
 
 # frontend (second terminal)
 cd frontend

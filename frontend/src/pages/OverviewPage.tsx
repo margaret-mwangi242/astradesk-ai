@@ -1,12 +1,14 @@
 import { Link, useOutletContext } from "react-router-dom";
 import type { WorkspaceOutlet } from "../components/WorkspaceLayout";
 import { useResource, timeAgo } from "../hooks";
+import { useLiveEvent } from "../live";
 import type { Insights, Notification } from "../types";
 
 export function OverviewPage() {
   const { workspace, base } = useOutletContext<WorkspaceOutlet>();
-  const { data } = useResource<Insights>(`${base}/insights?days=30`);
+  const { data, reload } = useResource<Insights>(`${base}/insights?days=30`);
   const notes = useResource<Notification[]>(`${base}/notifications`);
+  useLiveEvent(() => { reload(); notes.reload(); }, 2000);
   if (!data) return <p className="muted">Loading insights…</p>;
   const c = data.conversations;
   const frt = data.avg_first_response_seconds;

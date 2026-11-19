@@ -3,6 +3,7 @@ import { useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { api } from "../api";
 import type { WorkspaceOutlet } from "../components/WorkspaceLayout";
 import { timeAgo, useResource } from "../hooks";
+import { useLiveEvent } from "../live";
 import type { Channel, Conversation, ConversationDetail, Member, Message, SimulateResult } from "../types";
 
 const VIEWS = [
@@ -22,8 +23,9 @@ export function InboxPage() {
   const list = useResource<Conversation[]>(`${base}/conversations?view=${view}`);
   const [showSim, setShowSim] = useState(false);
 
+  useLiveEvent((e) => { if (e.type === "conversation.updated" || e.type === "resync") list.reload(); });
   useEffect(() => {
-    const t = setInterval(() => list.reload(), 10000);
+    const t = setInterval(() => list.reload(), 60000); // fallback if live updates are down
     return () => clearInterval(t);
   }, [list.reload]);
 
@@ -81,6 +83,9 @@ export function InboxPage() {
 function Thread({ base, id, onChange }: { base: string; id: string; onChange: () => void }) {
   const conv = useResource<ConversationDetail>(`${base}/conversations/${id}`);
   const members = useResource<Member[]>(`${base}/members`);
+  useLiveEvent((e) => {
+    if (e.type === "resync" || (e.type === "conversation.updated" && e.conversation_id === id)) conv.reload();
+  });
   const [text, setText] = useState("");
   const [customerText, setCustomerText] = useState("");
   const [isPrivate, setIsPrivate] = useState(false);

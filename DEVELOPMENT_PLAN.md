@@ -34,7 +34,7 @@ questions from verified data and hands the rest to a human.
 1. DONE: website chat widget (iframe-based embed, public token, signed visitor sessions, rate limits, allowed sites).
 2. DONE: login rate limiting (in-memory). Still to do: refresh tokens or shorter-lived tokens; shared-store limiter.
 3. DONE: team invitations (link-based, hashed single-use tokens), roles, removal, assignment + "Assigned to me".
-4. Server-sent events or WebSocket for live inbox updates (replace polling).
+4. DONE: SSE live updates for dashboard and widget (in-process bus; LISTEN/NOTIFY needed for multi-worker).
 5. CSV catalogue import (real, owner-provided data) with draft review.
 
 ### M3 — Messaging integrations (blocked on approvals, see BLOCKERS.md)
