@@ -1,0 +1,11 @@
+# Blockers
+
+| # | Blocker | Impact | Needed to unblock | Workaround in place |
+|---|---|---|---|---|
+| 1 | No Meta developer app / app review (Instagram `instagram_manage_messages`, Messenger `pages_messaging`) | No real Instagram/Facebook messages | Meta Business account, app, review approval, public HTTPS webhook | Mock channels + simulator |
+| 2 | No WhatsApp Business Platform access | No real WhatsApp messages | Meta WABA, verified phone number, permanent token | Mock channel |
+| 3 | TikTok messaging API eligibility/approval unknown | No TikTok | TikTok for Business developer approval | Mock channel |
+| 4 | No Gemini API key configured | LLM rephrasing unavailable | Owner sets `AI_PROVIDER=gemini` + `GEMINI_API_KEY` (free tier, subject to limits) | Deterministic grounded engine (default) |
+| 5 | No public deployment (by instruction) | Webhooks from platforms cannot reach the app | Permission + hosting decision | Local only |
+| 6 | DB role `astradesk_user` has no CREATEDB | Can't create a separate test database | Optional: `CREATE DATABASE astradesk_test` as postgres | Tests use schema `astradesk_test` |
+| 7 | Windows `backend/.venv` is a broken WSL copy | Can't run with it on Windows | Recreate, or run from WSL | `backend/.venv-win` |

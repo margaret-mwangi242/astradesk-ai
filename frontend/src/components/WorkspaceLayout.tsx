@@ -1,0 +1,49 @@
+import { NavLink, Outlet, useNavigate, useParams } from "react-router-dom";
+import { useEffect } from "react";
+import { useAuth } from "../auth";
+import { useResource } from "../hooks";
+import type { Notification, Workspace } from "../types";
+
+export interface WorkspaceOutlet { workspace: Workspace; base: string; refreshNotifications: () => void }
+
+export function WorkspaceLayout() {
+  const { workspaceId } = useParams();
+  const { user, logout } = useAuth();
+  const nav = useNavigate();
+  const base = `/workspaces/${workspaceId}`;
+  const { data: workspace, error } = useResource<Workspace>(base);
+  const notes = useResource<Notification[]>(`${base}/notifications?unread_only=true`);
+
+  // Light polling so new handovers show up without a refresh.
+  useEffect(() => {
+    const t = setInterval(() => notes.reload(), 15000);
+    return () => clearInterval(t);
+  }, [notes.reload]);
+
+  if (error) return <div className="center"><div className="error">{error}</div><button className="btn" onClick={() => nav("/")}>Back</button></div>;
+  if (!workspace) return <div className="center muted">Loading…</div>;
+  const unread = notes.data?.length || 0;
+
+  return (
+    <div className="app">
+      <aside className="sidebar">
+        <div className="brand">AstraDesk <span>AI</span></div>
+        <button className="ws-switch" onClick={() => nav("/")} title="Switch business">{workspace.name} ▾</button>
+        <nav>
+          <NavLink end to=".">Overview</NavLink>
+          <NavLink to="inbox">Inbox {unread > 0 && <span className="badge">{unread}</span>}</NavLink>
+          <NavLink to="products">Catalogue</NavLink>
+          <NavLink to="assistant">AI assistant</NavLink>
+          <NavLink to="channels">Channels</NavLink>
+        </nav>
+        <div className="sidebar-foot">
+          <span className="muted">{user?.full_name}</span>
+          <button className="btn ghost small" onClick={logout}>Sign out</button>
+        </div>
+      </aside>
+      <main className="main">
+        <Outlet context={{ workspace, base, refreshNotifications: notes.reload } satisfies WorkspaceOutlet} />
+      </main>
+    </div>
+  );
+}

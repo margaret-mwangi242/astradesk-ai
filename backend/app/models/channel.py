@@ -1,0 +1,29 @@
+import uuid
+from datetime import datetime
+
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, String
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.base import Base
+from app.models._common import utcnow
+
+CHANNEL_TYPES = ("test", "website", "instagram", "facebook", "whatsapp", "tiktok", "email")
+
+
+class Channel(Base):
+    """A connected messaging channel (an "inbox" in Chatwoot terms)."""
+
+    __tablename__ = "channels"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    type: Mapped[str] = mapped_column(String(30), nullable=False)
+    name: Mapped[str] = mapped_column(String(150), nullable=False)
+    # connected | disconnected | pending_approval
+    status: Mapped[str] = mapped_column(String(30), default="connected")
+    # True when this channel is simulated because official API access is not available.
+    is_mock: Mapped[bool] = mapped_column(Boolean, default=True)
+    config: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
