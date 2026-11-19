@@ -27,6 +27,10 @@ class Settings(BaseSettings):
 
     ENVIRONMENT: str = "development"
 
+    # Background jobs (daily summaries). Disabled in tests.
+    SCHEDULER_ENABLED: bool = True
+    SCHEDULER_INTERVAL_SECONDS: int = 600
+
     # Public URL where this backend is reachable by website visitors (used in widget embed snippets).
     PUBLIC_BASE_URL: str = "http://127.0.0.1:8000"
     # Where the dashboard is served (used to build invitation links).

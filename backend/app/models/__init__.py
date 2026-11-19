@@ -7,6 +7,7 @@ from app.models.channel import Channel
 from app.models.conversation import Contact, Conversation, Message
 from app.models.insight import Notification, ProductInquiry
 from app.models.invitation import Invitation
+from app.models.summary import DailySummary
 
 __all__ = [
     "User",
@@ -22,4 +23,5 @@ __all__ = [
     "ProductInquiry",
     "Notification",
     "Invitation",
+    "DailySummary",
 ]

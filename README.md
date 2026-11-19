@@ -21,6 +21,9 @@ npm install
 npm run dev                           # http://localhost:5173
 ```
 
+Background jobs: the API process also runs a scheduler that stores each business's daily summary after local
+midnight. Disable with `SCHEDULER_ENABLED=false`.
+
 ## Tests
 ```powershell
 cd backend

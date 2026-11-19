@@ -1,6 +1,6 @@
 # Implementation Progress
 
-_Last updated: 2026-11-19 (session 1). Branch `feature/milestone-1-core`: M1 = `ed7d4b5`, widget = `97fb36e`, team = `dc6b639`, live = `d489f01`; CSV import (M2.5) is uncommitted._
+_Last updated: 2026-11-19 (session 1). Branch `feature/milestone-1-core`: M1 = `ed7d4b5`, widget = `97fb36e`, team = `dc6b639`, live = `d489f01`, CSV = `3a2e157`; daily summary (M4.1) is uncommitted._
 
 ## Status: Milestone 1 complete and verified; Milestone 2 started
 A business owner can register, create one or more workspaces, build/approve a catalogue, configure the AI
@@ -12,7 +12,7 @@ assistant, run fictional customer conversations, and manage them in the unified 
 |---|---|
 | Config / security | `core/config.py` (settings), `core/security.py` (Argon2, JWT), `core/ratelimit.py` (login limiter) |
 | Models | `models/`: users, workspaces (+description), workspace_members, assistants (+tone, greeting, fallback, policies, auto-reply, handover keywords), products, product_variants, channels, contacts, conversations, messages, product_inquiries, notifications |
-| Migrations | `c816a8133d38` (original) -> `d6596bc77ad5` (catalogue/inbox/AI) -> `34284ce00441` (widget token) -> `58d7147afd0e` (invitations) |
+| Migrations | `c816a8133d38` (original) -> `d6596bc77ad5` (catalogue/inbox/AI) -> `34284ce00441` (widget token) -> `58d7147afd0e` (invitations) -> `0103669504c9` (daily summaries) |
 | Tenancy | `api/deps.py`: `CurrentUser`, `WorkspaceCtx`, `get_scoped`, role checks |
 | Routes (`/api/...`) | `auth`, `workspaces`, `workspaces/{id}/products` (+`/approve`, `/mock-import`), `/assistant`, `/channels`, `/conversations` (+`/simulate`, `/{id}/simulate`, `/{id}/messages`), `/insights`, `/notifications` |
 | AI | `services/ai/engine.py` (grounded planner), `services/ai/providers.py` (local default, optional Gemini) |
@@ -23,6 +23,18 @@ Login/register, business list + create, sidebar layout with unread-alert badge, 
 (views, thread, reply/private note, take over/hand back, resolve/reopen, "send as customer", new test conversation),
 Catalogue (filter, add/edit with variants, approve, delete, mock import), AI assistant settings, Channels (mock
 channels, disconnect/reconnect).
+
+## Milestone 4 progress
+- DONE M4.1 Daily summary (`services/summaries.py`, `api/routes/summaries.py`, `models/summary.py`):
+  - Per local day in the workspace timezone: new conversations, customer/AI/team messages, handovers, conversations
+    handled fully by AI (+rate), avg first response, previous-day comparison, most-asked products, out-of-stock demand,
+    unmatched requests, backlog waiting for a human; plain-language highlights generated deterministically (no LLM).
+  - `GET /summaries/today` (live, partial), `GET /summaries/{YYYY-MM-DD}` (stored snapshot or computed), `GET /summaries`.
+  - Background scheduler (FastAPI lifespan task, every `SCHEDULER_INTERVAL_SECONDS`=600): snapshots finished days
+    (5-minute grace after local midnight, backfills up to 7 days, never before the workspace existed), unique per
+    workspace+day, then an in-app `daily_summary` notification. `SCHEDULER_ENABLED=false` in tests.
+  - Overview page: Daily summary card (Today so far, live via SSE + stored days).
+  - Not done: email delivery (blocked, no provider), weekly report, per-workspace opt-out.
 
 ## Milestone 2 progress
 - DONE M2.1 Website chat widget (first real, non-mock channel):
@@ -86,11 +98,13 @@ channels, disconnect/reconnect).
   smoke script, but it has not been exercised in a real browser this session.
 - Live updates, like rate limits, are in-process: with several workers/instances, switch `EventBus.publish` to
   PostgreSQL `LISTEN/NOTIFY` (or Redis) so events reach streams held by other processes.
+- The scheduler runs inside each API process; with several processes they race, but the unique constraint means only
+  one snapshot per day is kept (the loser rolls back). Prefer one dedicated worker in production.
 - Run uvicorn with `--timeout-graceful-shutdown 5` so open streams don't delay restarts.
 - Rate limits are per process (in-memory) and use the direct client IP; behind a proxy run uvicorn with `--proxy-headers`.
 - Invitation tokens travel in the URL path, so they can appear in server access logs and browser history; they are
   single-use and expire in 7 days. Consider POST-based token exchange if logs are shipped anywhere.
-- No mobile app or scheduled reports.
+- No mobile app, weekly report or emailed summaries.
 - The UI has been verified by typecheck, production build and the HTTP smoke test through the dev proxy, **not** by
   clicking through it in a browser in this session.
 - Product matching is keyword-based (stemming, colour/size extraction); synonyms ("trousers" vs "jeans") are not handled; owners should add tags.
@@ -100,6 +114,7 @@ channels, disconnect/reconnect).
 2. Click through the Team page and an invite link in a browser (second browser profile for the invitee).
 3. Open two dashboard tabs + the widget test page and watch messages appear live in a browser.
 4. Try a real CSV export (e.g. from Excel/Google Sheets) through the Import CSV dialog in a browser.
-5. Next milestone candidates: M4 daily summary (in-app; email blocked), or prepare M3 (WhatsApp Cloud API adapter
-   behind a feature flag, testable with Meta's test number once credentials exist).
-6. Move rate limiters and the event bus to shared infrastructure before running multiple workers.
+5. After the first local midnight, confirm the "Daily summary ... is ready" alert appears for a real workspace.
+6. Next candidates: weekly report (reuse summaries), or M3 WhatsApp Cloud API adapter behind a feature flag
+   (testable with Meta's test number once credentials exist).
+7. Move rate limiters and the event bus to shared infrastructure before running multiple workers.

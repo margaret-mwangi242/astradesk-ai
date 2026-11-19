@@ -1,5 +1,15 @@
 # Test Results
 
+## 2026-11-19 — session 1, daily summary (M4.1)
+- Backend: **78 passed** (`tests/test_summaries.py` adds 7: timezone day bounds + invalid-timezone fallback, today-so-far
+  numbers and highlights, empty day, scheduler snapshot + 7-day backfill from workspace creation + idempotence +
+  notification, 5-minute grace after midnight, `run_once` across workspaces, isolation and input validation).
+- Migration `0103669504c9`: upgrade -> downgrade -> upgrade OK; `alembic check` no drift.
+- Frontend: `tsc -b` 0 errors, `vite build` OK.
+- Smoke script: **45/45 checks passed** (adds 2: today-so-far summary via proxy with exact counts, stored list).
+  Running server started the scheduler against the dev DB with no errors (0 snapshots: no finished day yet).
+- Not tested: the scheduler crossing a real midnight; the summary card in a browser.
+
 ## 2026-11-19 — session 1, CSV import (M2.5)
 - Backend: **71 passed** (`tests/test_csv_import.py` adds 13: grouping/prices/tags/images, aliases + semicolons + BOM +
   cp1252, row errors (missing name/price, bad price, negative stock, `javascript:` image URL) and warnings, file-level

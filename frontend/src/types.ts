@@ -57,3 +57,12 @@ export interface Invitation {
   invite_url: string | null;
 }
 export interface InvitationPreview { workspace_name: string; invited_by: string | null; email: string; role: string; expires_at: string }
+export interface DailySummary {
+  day: string; timezone: string; snapshot: boolean; partial?: boolean; generated_at?: string;
+  new_conversations: number; customer_messages: number; ai_replies: number; team_replies: number;
+  handovers: number; ai_only_conversations: number; ai_only_rate: number | null;
+  avg_first_response_seconds: number | null; previous_day_new_conversations: number;
+  top_requested_products: { name: string; count: number }[];
+  out_of_stock_demand: { name: string; count: number }[];
+  unmatched_requests: string[]; waiting_for_human_now?: number; highlights: string[];
+}

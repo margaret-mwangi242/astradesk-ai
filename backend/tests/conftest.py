@@ -8,6 +8,9 @@ recreated per test session, so development data is never touched.
 import os
 import uuid
 
+# Must be set before the app/settings are imported: no background jobs against the dev DB.
+os.environ["SCHEDULER_ENABLED"] = "false"
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text

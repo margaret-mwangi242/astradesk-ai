@@ -61,6 +61,14 @@ def check(cond, msg):
         sys.exit(1)
 
 
+for _ in range(50):
+    try:
+        if httpx.get(f"{BACKEND}/health", timeout=2).status_code == 200:
+            break
+    except httpx.HTTPError:
+        pass
+    time.sleep(0.2)
+
 html = c.get("/")
 check(html.status_code == 200 and "<div id=\"root\">" in html.text, "frontend serves index.html")
 
@@ -118,6 +126,12 @@ check(bag["status"] == "draft" and bag["source"] == "csv_import", "imported prod
 c.post(f"{base}/products/{bag['id']}/approve", headers=h)
 r = c.post(f"{base}/conversations/simulate", json={"content": "Do you have a leather handbag?"}, headers=h).json()
 check("Leather Handbag" in r["ai_reply"]["content"] and "3,500" in r["ai_reply"]["content"], "AI answers from approved CSV product")
+
+# --- Daily summary ---------------------------------------------------------
+sm = c.get(f"{base}/summaries/today", headers=h).json()
+print("     Summary:", " | ".join(sm["highlights"]))
+check(sm["partial"] and sm["new_conversations"] == 2 and sm["handovers"] == 1 and sm["highlights"], "today-so-far summary via proxy")
+check(c.get(f"{base}/summaries", headers=h).status_code == 200, "stored summaries list")
 
 # --- Website widget ---------------------------------------------------------
 ch = c.post(f"{base}/channels", json={"type": "website", "name": "Smoke site"}, headers=h).json()

@@ -122,3 +122,7 @@ select.assignee { width: auto; padding: 4px 8px; font-size: 13px; }
 .live-dot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 .live-dot.live::before { background: #2fa05a; }
 .live-dot.offline::before { background: #d08a00; }
+.summary { margin: 12px 0; }
+.highlights { margin: 8px 0; padding-left: 18px; } .highlights li { margin: 4px 0; }
+.mini-stats { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); }
+.mini-stats strong { color: var(--text); }
