@@ -1,6 +1,6 @@
 # Implementation Progress
 
-_Last updated: 2026-11-19 (session 1)_
+_Last updated: 2026-11-19 (session 1). Milestone 1 committed as `ed7d4b5` on `feature/milestone-1-core`; website widget work is uncommitted._
 
 ## Status: Milestone 1 complete and verified; Milestone 2 started
 A business owner can register, create one or more workspaces, build/approve a catalogue, configure the AI
@@ -12,7 +12,7 @@ assistant, run fictional customer conversations, and manage them in the unified 
 |---|---|
 | Config / security | `core/config.py` (settings), `core/security.py` (Argon2, JWT), `core/ratelimit.py` (login limiter) |
 | Models | `models/`: users, workspaces (+description), workspace_members, assistants (+tone, greeting, fallback, policies, auto-reply, handover keywords), products, product_variants, channels, contacts, conversations, messages, product_inquiries, notifications |
-| Migration | `alembic/versions/d6596bc77ad5_catalogue_inbox_ai_assistant_tables.py` (on top of the original `c816a8133d38`) |
+| Migrations | `c816a8133d38` (original) -> `d6596bc77ad5` (catalogue/inbox/AI) -> `34284ce00441` (widget token) |
 | Tenancy | `api/deps.py`: `CurrentUser`, `WorkspaceCtx`, `get_scoped`, role checks |
 | Routes (`/api/...`) | `auth`, `workspaces`, `workspaces/{id}/products` (+`/approve`, `/mock-import`), `/assistant`, `/channels`, `/conversations` (+`/simulate`, `/{id}/simulate`, `/{id}/messages`), `/insights`, `/notifications` |
 | AI | `services/ai/engine.py` (grounded planner), `services/ai/providers.py` (local default, optional Gemini) |
@@ -25,6 +25,18 @@ Catalogue (filter, add/edit with variants, approve, delete, mock import), AI ass
 channels, disconnect/reconnect).
 
 ## Milestone 2 progress
+- DONE M2.1 Website chat widget (first real, non-mock channel):
+  - `POST /channels` with `type=website` creates a live channel with `public_token` (`wdg_...`), embed snippet and test-page URL.
+  - Embed script `/widget/loader.js` adds a chat bubble and an iframe to `/widget/frame` (served by the backend, so
+    API calls are same-origin; the host page can't read the chat). Chat UI: `app/widget/frame.html` + `frame.js`
+    (vanilla JS, text inserted via `textContent` only).
+  - Public API `/api/public/widget/{token}/config|sessions|messages`: visitor gets a signed `widget_session` JWT bound
+    to one conversation + channel; agent replies reach the visitor by polling every 4 s; private notes/activity hidden.
+  - Controls: 20 new chats/IP/hour, 20 msgs/chat/min, 60 msgs/IP/min, 2000-char messages, disconnected channel = 409,
+    per-channel allowed websites -> CSP `frame-ancestors`, strict CSP on the frame, token rotation.
+  - `/widget/demo?token=...` is a labelled fictional store page for testing.
+  - Dashboard Channels page: embed code + copy, open test page, allowed websites, regenerate code.
+  - Migration `34284ce00441` adds `channels.public_token` (unique).
 - DONE M2.2 Login rate limiting: 10 failed attempts per IP+email per 15 min returns 429 (`core/ratelimit.py`; in-memory, single process only).
 
 ## Decisions worth knowing
@@ -38,15 +50,19 @@ channels, disconnect/reconnect).
 - When editing these docs from Python on Windows, always pass `encoding="utf-8"`.
 
 ## Not done / known gaps
-- No real channel integrations (all mock); see BLOCKERS.md.
-- No website widget, team invitations, live updates (polling every 10-15s), mobile app, scheduled reports.
+- Website chat is the only real channel; social channels are mock (see BLOCKERS.md).
+- For real websites the backend must be publicly reachable over HTTPS (`PUBLIC_BASE_URL`); not deployed, by instruction.
+- The widget's browser JS (`frame.js`, `loader.js`) passed `node --check` and its HTTP API is covered by tests and the
+  smoke script, but it has not been exercised in a real browser this session.
+- Rate limits are per process (in-memory) and use the direct client IP; behind a proxy run uvicorn with `--proxy-headers`.
+- No team invitations, live updates (polling every 10-15s), mobile app, scheduled reports.
 - The UI has been verified by typecheck, production build and the HTTP smoke test through the dev proxy, **not** by
   clicking through it in a browser in this session.
 - Product matching is keyword-based (stemming, colour/size extraction); synonyms ("trousers" vs "jeans") are not handled; owners should add tags.
-- Nothing is committed to git yet (repo has no commits).
 
 ## Exact next steps
-1. M2.1 Website chat widget channel: `Channel.config["public_token"]`, public endpoint with per-IP rate limit, embeddable script.
-2. Team invites + assignment to a specific member.
-3. Replace polling with SSE.
-4. Move the rate limiter to a shared store before running multiple workers.
+1. Open the widget test page in a browser and confirm the chat bubble, AI reply and team reply polling work.
+2. M2.3 Team invites + assignment to a specific member.
+3. M2.4 Replace polling with SSE (dashboard + widget).
+4. Move rate limiters to a shared store before running multiple workers.
+5. M2.5 CSV catalogue import.

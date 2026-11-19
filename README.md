@@ -33,4 +33,7 @@ cd ..\frontend; npm run build
 Register → create a business → Catalogue → "Import sample products (mock)" → approve them → Inbox →
 "+ Test conversation" → ask "Do you have black jeans in size 28?".
 
+Website chat: Channels -> Add channel -> "Website chat" -> "Open test page" opens a fictional store page with the
+chat bubble. Paste the embed code on a real site once the backend is publicly reachable (set `PUBLIC_BASE_URL`).
+
 All Instagram/Facebook/WhatsApp/TikTok channels are **simulated** until official API access is approved.

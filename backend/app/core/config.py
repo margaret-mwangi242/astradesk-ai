@@ -27,6 +27,9 @@ class Settings(BaseSettings):
 
     ENVIRONMENT: str = "development"
 
+    # Public URL where this backend is reachable by website visitors (used in widget embed snippets).
+    PUBLIC_BASE_URL: str = "http://127.0.0.1:8000"
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @property

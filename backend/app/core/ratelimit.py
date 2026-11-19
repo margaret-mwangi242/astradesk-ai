@@ -41,3 +41,13 @@ class SlidingWindowLimiter:
 
 # 10 failed logins per email+IP in 15 minutes
 login_failures = SlidingWindowLimiter(max_events=10, window_seconds=15 * 60)
+
+# Public website widget
+widget_sessions = SlidingWindowLimiter(max_events=20, window_seconds=60 * 60)  # new chats per IP per hour
+widget_messages_session = SlidingWindowLimiter(max_events=20, window_seconds=60)  # messages per chat per minute
+widget_messages_ip = SlidingWindowLimiter(max_events=60, window_seconds=60)  # messages per IP per minute
+
+
+def reset_all() -> None:
+    for lim in (login_failures, widget_sessions, widget_messages_session, widget_messages_ip):
+        lim.reset()

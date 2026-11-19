@@ -1,5 +1,17 @@
 # Test Results
 
+## 2026-11-19 — session 1, website widget (M2.1)
+- Backend: **43 passed** (`tests/test_widget.py` adds 13: live channel + snippet, public config, visitor chat -> AI reply ->
+  inbox, agent reply visible / private notes + activity hidden, incremental polling, session validation incl. cross-business
+  and dashboard-token misuse, token rotation, disconnected channel, message + session rate limits, input validation,
+  allowed origins -> `frame-ancestors` incl. rejecting `javascript:` origins, static assets + demo page, test channel protection).
+- Migration `34284ce00441`: upgrade -> downgrade -> upgrade OK; `alembic check` no drift.
+- Frontend: `tsc -b` 0 errors, `vite build` OK.
+- Widget JS: `node --check` OK for `loader.js` and `frame.js`.
+- Smoke script: **27/27 checks passed** (adds 10 widget checks: live channel, demo page, loader/frame/frame.js, CSP,
+  config, visitor AI reply "Yes! We have Blue Straight Jeans for KSh 1,400...", inbox shows visitor, visitor polls team reply).
+- Not tested: the widget UI in a real browser.
+
 ## 2026-11-19 — session 1 (Milestone 1)
 
 ### Backend unit/integration tests — `cd backend && .venv-win/Scripts/python -m pytest -q`

@@ -17,7 +17,10 @@ export interface Assistant {
   greeting_message: string; fallback_message: string; business_policies: string;
   auto_reply_enabled: boolean; handover_keywords: string[];
 }
-export interface Channel { id: string; type: string; name: string; status: string; is_mock: boolean; created_at: string }
+export interface Channel {
+  id: string; type: string; name: string; status: string; is_mock: boolean; created_at: string;
+  public_token: string | null; allowed_origins: string[]; embed_snippet: string | null; demo_url: string | null;
+}
 export interface Contact { id: string; name: string; email: string | null; phone: string | null }
 export interface Message {
   id: string; conversation_id: string; message_type: "incoming" | "outgoing" | "activity";

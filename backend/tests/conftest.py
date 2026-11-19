@@ -59,9 +59,9 @@ def client(db):
         finally:
             s.close()
 
-    from app.core.ratelimit import login_failures
+    from app.core.ratelimit import reset_all
 
-    login_failures.reset()
+    reset_all()
     app.dependency_overrides[get_db] = override
     with TestClient(app) as c:
         yield c

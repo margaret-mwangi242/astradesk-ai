@@ -12,7 +12,9 @@ import uuid
 import httpx
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:5173").rstrip("/")
+BACKEND = (sys.argv[2] if len(sys.argv) > 2 else "http://127.0.0.1:8000").rstrip("/")
 c = httpx.Client(base_url=BASE, timeout=30)
+visitor = httpx.Client(base_url=BACKEND, timeout=30)  # website visitors talk to the backend origin
 
 
 def check(cond, msg):
@@ -60,6 +62,28 @@ check(c.patch(f"{base}/conversations/{cid}", json={"status": "resolved"}, header
 
 ins = c.get(f"{base}/insights", headers=h).json()
 check(ins["conversations"]["total"] == 1 and ins["out_of_stock_demand"], "insights populated")
+
+# --- Website widget ---------------------------------------------------------
+ch = c.post(f"{base}/channels", json={"type": "website", "name": "Smoke site"}, headers=h).json()
+check(not ch["is_mock"] and ch["embed_snippet"] and ch["demo_url"], "create live website channel")
+tok = ch["public_token"]
+demo = visitor.get("/widget/demo", params={"token": tok})
+check(demo.status_code == 200 and "/widget/loader.js" in demo.text, "demo store page embeds loader")
+check("javascript" in visitor.get("/widget/loader.js").headers["content-type"], "loader.js served")
+frame = visitor.get("/widget/frame", params={"token": tok})
+check(frame.status_code == 200 and "frame-ancestors" in frame.headers["content-security-policy"], "chat frame served with CSP")
+check(visitor.get("/widget/frame.js").status_code == 200, "frame.js served")
+wapi = f"/api/public/widget/{tok}"
+check(visitor.get(f"{wapi}/config").json()["business_name"] == "Smoke Boutique", "widget config (no auth)")
+sess = {"X-Widget-Session": visitor.post(f"{wapi}/sessions", json={"name": "Otieno"}).json()["session_token"]}
+r = visitor.post(f"{wapi}/messages", json={"content": "How much are the blue straight jeans?"}, headers=sess).json()
+print("     Widget AI:", r["messages"][-1]["content"])
+check(r["messages"][-1]["role"] == "assistant" and "KSh 1,400" in r["messages"][-1]["content"], "visitor gets grounded AI reply")
+wconv = next(x for x in c.get(f"{base}/conversations", headers=h).json() if x["channel"]["type"] == "website")
+check(wconv["contact"]["name"] == "Otieno", "widget conversation appears in dashboard inbox")
+c.post(f"{base}/conversations/{wconv['id']}/messages", json={"content": "Hello Otieno, Jane here."}, headers=h)
+polled = visitor.get(f"{wapi}/messages", headers=sess).json()["messages"]
+check(polled[-1] == {**polled[-1], "role": "agent", "content": "Hello Otieno, Jane here."}, "visitor receives team reply by polling")
 
 check(c.delete(base, headers=h).status_code == 204, "cleanup workspace")
 print("ALL SMOKE CHECKS PASSED")

@@ -31,7 +31,7 @@ questions from verified data and hands the rest to a human.
 8. Basic insights + in-app notifications (handover, channel disconnected) ✅
 
 ### M2 — Real customer entry point & team (NEXT)
-1. Website chat widget: public channel token, `POST /api/public/widget/{token}/messages`, embeddable JS, rate limiting.
+1. DONE: website chat widget (iframe-based embed, public token, signed visitor sessions, rate limits, allowed sites).
 2. DONE: login rate limiting (in-memory). Still to do: refresh tokens or shorter-lived tokens; shared-store limiter.
 3. Team invitations (admin/member roles already modelled in `ROLE_RANK`); assignment to a specific member.
 4. Server-sent events or WebSocket for live inbox updates (replace polling).

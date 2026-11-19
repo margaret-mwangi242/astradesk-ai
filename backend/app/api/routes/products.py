@@ -105,7 +105,7 @@ def update_product(product_id: UUID, payload: ProductUpdate, ctx: WorkspaceCtx, 
 def approve_product(product_id: UUID, ctx: WorkspaceCtx, db: DbSession):
     product = _load(db, ctx.id, product_id)
     if product.price is None or product.price < 0 or not product.name.strip():
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Product needs a name and price before approval")
+        raise HTTPException(422, "Product needs a name and price before approval")
     product.status = "approved"
     db.commit()
     return to_out(_load(db, ctx.id, product_id))

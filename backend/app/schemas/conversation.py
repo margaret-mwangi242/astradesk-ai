@@ -1,8 +1,9 @@
+import re
 from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 ChannelType = Literal["test", "website", "instagram", "facebook", "whatsapp", "tiktok", "email"]
 
@@ -15,6 +16,21 @@ class ChannelCreate(BaseModel):
 class ChannelUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=150)
     status: Literal["connected", "disconnected"] | None = None
+    # Website widget only: sites allowed to embed the chat. Empty list = any site.
+    allowed_origins: list[str] | None = Field(default=None, max_length=20)
+
+    @field_validator("allowed_origins")
+    @classmethod
+    def check_origins(cls, v: list[str] | None) -> list[str] | None:
+        if v is None:
+            return v
+        out = []
+        for o in v:
+            o = o.strip().rstrip("/")
+            if not re.fullmatch(r"https?://[A-Za-z0-9.\-]+(:\d{1,5})?", o):
+                raise ValueError(f"invalid origin {o!r}; use e.g. https://shop.example.com")
+            out.append(o.lower())
+        return out
 
 
 class ChannelOut(BaseModel):
@@ -26,6 +42,10 @@ class ChannelOut(BaseModel):
     status: str
     is_mock: bool
     created_at: datetime
+    public_token: str | None = None
+    allowed_origins: list[str] = []
+    embed_snippet: str | None = None
+    demo_url: str | None = None
 
 
 class ContactOut(BaseModel):

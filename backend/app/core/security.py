@@ -28,6 +28,32 @@ def create_access_token(user_id: UUID) -> str:
     return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
 
 
+WIDGET_SESSION_DAYS = 30
+
+
+def create_widget_session_token(conversation_id: UUID, channel_id: UUID) -> str:
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": str(conversation_id),
+        "chn": str(channel_id),
+        "iat": now,
+        "exp": now + timedelta(days=WIDGET_SESSION_DAYS),
+        "type": "widget_session",
+    }
+    return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
+
+
+def decode_widget_session_token(token: str) -> tuple[UUID, UUID] | None:
+    """Return (conversation_id, channel_id) for a valid widget session token."""
+    try:
+        payload = jwt.decode(token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])
+        if payload.get("type") != "widget_session":
+            return None
+        return UUID(payload["sub"]), UUID(payload["chn"])
+    except (jwt.PyJWTError, KeyError, ValueError):
+        return None
+
+
 def decode_access_token(token: str) -> UUID | None:
     """Return the user id from a valid token, or None if invalid/expired."""
     try:

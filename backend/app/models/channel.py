@@ -26,4 +26,6 @@ class Channel(Base):
     # True when this channel is simulated because official API access is not available.
     is_mock: Mapped[bool] = mapped_column(Boolean, default=True)
     config: Mapped[dict] = mapped_column(JSON, default=dict)
+    # Public identifier for embeddable channels (website widget). Not a secret, but rotatable.
+    public_token: Mapped[str | None] = mapped_column(String(64), unique=True, index=True, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
