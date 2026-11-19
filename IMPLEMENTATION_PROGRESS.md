@@ -1,6 +1,6 @@
 # Implementation Progress
 
-_Last updated: 2026-11-19 (session 1). Branch `feature/milestone-1-core`: M1 = `ed7d4b5`, widget = `97fb36e`, team = `dc6b639`, live = `d489f01`, CSV = `3a2e157`; daily summary (M4.1) is uncommitted._
+_Last updated: 2026-11-19 (session 1). Branch `feature/milestone-1-core`: M1 = `ed7d4b5`, widget = `97fb36e`, team = `dc6b639`, live = `d489f01`, CSV = `3a2e157`, daily summary = `f3403a8`; weekly report (M4.2) is uncommitted._
 
 ## Status: Milestone 1 complete and verified; Milestone 2 started
 A business owner can register, create one or more workspaces, build/approve a catalogue, configure the AI
@@ -12,7 +12,7 @@ assistant, run fictional customer conversations, and manage them in the unified 
 |---|---|
 | Config / security | `core/config.py` (settings), `core/security.py` (Argon2, JWT), `core/ratelimit.py` (login limiter) |
 | Models | `models/`: users, workspaces (+description), workspace_members, assistants (+tone, greeting, fallback, policies, auto-reply, handover keywords), products, product_variants, channels, contacts, conversations, messages, product_inquiries, notifications |
-| Migrations | `c816a8133d38` (original) -> `d6596bc77ad5` (catalogue/inbox/AI) -> `34284ce00441` (widget token) -> `58d7147afd0e` (invitations) -> `0103669504c9` (daily summaries) |
+| Migrations | `c816a8133d38` (original) -> `d6596bc77ad5` (catalogue/inbox/AI) -> `34284ce00441` (widget token) -> `58d7147afd0e` (invitations) -> `0103669504c9` (daily summaries) -> `553aacb59f27` (summary `period`, weekly) |
 | Tenancy | `api/deps.py`: `CurrentUser`, `WorkspaceCtx`, `get_scoped`, role checks |
 | Routes (`/api/...`) | `auth`, `workspaces`, `workspaces/{id}/products` (+`/approve`, `/mock-import`), `/assistant`, `/channels`, `/conversations` (+`/simulate`, `/{id}/simulate`, `/{id}/messages`), `/insights`, `/notifications` |
 | AI | `services/ai/engine.py` (grounded planner), `services/ai/providers.py` (local default, optional Gemini) |
@@ -34,7 +34,18 @@ channels, disconnect/reconnect).
     (5-minute grace after local midnight, backfills up to 7 days, never before the workspace existed), unique per
     workspace+day, then an in-app `daily_summary` notification. `SCHEDULER_ENABLED=false` in tests.
   - Overview page: Daily summary card (Today so far, live via SSE + stored days).
-  - Not done: email delivery (blocked, no provider), weekly report, per-workspace opt-out.
+  - Not done: email delivery (blocked, no provider), per-workspace opt-out.
+- DONE M4.2 Weekly report:
+  - Summary service generalised to periods (`compute_period(..., "day"|"week")`); weeks are Monday-Sunday local.
+    Weekly adds `daily_breakdown`, `busiest_day`, "most asked-about product", comparison with the previous week.
+    Numbers are computed over the whole week (not summed from daily snapshots).
+  - Stored in the same table with a new `period` column (unique per workspace+period+start day); the scheduler
+    snapshots the last finished week 5 min after Monday 00:00 local (backfill 4 weeks, not before the workspace's
+    first week) and sends a `weekly_report` notification. `store_missing_summaries` returns `{"day": [...], "week": [...]}`.
+  - API: `GET /summaries?period=week`, `GET /summaries/week/{monday|current}` (must be a Monday, <= 53 weeks back).
+    The daily key `previous_day_new_conversations` was renamed `previous_period_new_conversations`.
+  - Overview: Summary card with Daily/Weekly toggle and a per-day bar strip (single series, primary colour validated
+    for contrast on both themes' card surfaces, hover/focus tooltip, screen-reader table).
 
 ## Milestone 2 progress
 - DONE M2.1 Website chat widget (first real, non-mock channel):
@@ -104,7 +115,7 @@ channels, disconnect/reconnect).
 - Rate limits are per process (in-memory) and use the direct client IP; behind a proxy run uvicorn with `--proxy-headers`.
 - Invitation tokens travel in the URL path, so they can appear in server access logs and browser history; they are
   single-use and expire in 7 days. Consider POST-based token exchange if logs are shipped anywhere.
-- No mobile app, weekly report or emailed summaries.
+- No mobile app or emailed summaries/reports.
 - The UI has been verified by typecheck, production build and the HTTP smoke test through the dev proxy, **not** by
   clicking through it in a browser in this session.
 - Product matching is keyword-based (stemming, colour/size extraction); synonyms ("trousers" vs "jeans") are not handled; owners should add tags.
@@ -114,7 +125,8 @@ channels, disconnect/reconnect).
 2. Click through the Team page and an invite link in a browser (second browser profile for the invitee).
 3. Open two dashboard tabs + the widget test page and watch messages appear live in a browser.
 4. Try a real CSV export (e.g. from Excel/Google Sheets) through the Import CSV dialog in a browser.
-5. After the first local midnight, confirm the "Daily summary ... is ready" alert appears for a real workspace.
-6. Next candidates: weekly report (reuse summaries), or M3 WhatsApp Cloud API adapter behind a feature flag
-   (testable with Meta's test number once credentials exist).
-7. Move rate limiters and the event bus to shared infrastructure before running multiple workers.
+5. After the first local midnight (and the first Monday), confirm the daily/weekly alerts appear for a real workspace.
+6. Look at the weekly bar strip in a browser (light + dark) - it has not been visually checked.
+7. Next candidate: M3 WhatsApp Cloud API adapter behind a feature flag (testable with Meta's test number once
+   credentials exist), or per-workspace summary settings.
+8. Move rate limiters and the event bus to shared infrastructure before running multiple workers.

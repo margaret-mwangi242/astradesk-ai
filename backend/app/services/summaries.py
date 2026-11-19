@@ -30,6 +30,8 @@ from app.models._common import utcnow
 log = logging.getLogger(__name__)
 
 MAX_BACKFILL_DAYS = 7
+MAX_BACKFILL_WEEKS = 4
+PERIOD_DAYS = {"day": 1, "week": 7}
 # Don't snapshot "yesterday" until a few minutes after local midnight (late messages, clock skew).
 GRACE = timedelta(minutes=5)
 
@@ -45,11 +47,21 @@ def local_today(ws: Workspace, now: datetime | None = None) -> date:
     return (now or utcnow()).astimezone(workspace_tz(ws)).date()
 
 
-def day_bounds(ws: Workspace, day: date) -> tuple[datetime, datetime]:
+def period_bounds(ws: Workspace, first_day: date, days: int) -> tuple[datetime, datetime]:
+    """UTC bounds of `days` local calendar days starting at `first_day` (DST-safe: built from local midnights)."""
     tz = workspace_tz(ws)
-    start = datetime.combine(day, time.min, tzinfo=tz)
-    end = datetime.combine(day + timedelta(days=1), time.min, tzinfo=tz)
+    start = datetime.combine(first_day, time.min, tzinfo=tz)
+    end = datetime.combine(first_day + timedelta(days=days), time.min, tzinfo=tz)
     return start.astimezone(timezone.utc), end.astimezone(timezone.utc)
+
+
+def day_bounds(ws: Workspace, day: date) -> tuple[datetime, datetime]:
+    return period_bounds(ws, day, 1)
+
+
+def week_start(day: date) -> date:
+    """Monday of the week containing `day`."""
+    return day - timedelta(days=day.weekday())
 
 
 def _count(db: Session, stmt) -> int:
@@ -125,16 +137,23 @@ def _core_numbers(db: Session, ws_id, start: datetime, end: datetime) -> dict:
     }
 
 
-def compute_summary(db: Session, ws: Workspace, day: date, include_live_backlog: bool = True) -> dict:
-    start, end = day_bounds(ws, day)
-    core = _core_numbers(db, ws.id, start, end)
-    prev_start, prev_end = day_bounds(ws, day - timedelta(days=1))
-    prev_new = _count(
+def _new_conversations(db: Session, ws_id, start: datetime, end: datetime) -> int:
+    return _count(
         db,
         select(func.count()).select_from(Conversation).where(
-            Conversation.workspace_id == ws.id, Conversation.created_at >= prev_start, Conversation.created_at < prev_end
+            Conversation.workspace_id == ws_id, Conversation.created_at >= start, Conversation.created_at < end
         ),
     )
+
+
+def compute_period(
+    db: Session, ws: Workspace, first_day: date, period: str = "day", include_live_backlog: bool = True
+) -> dict:
+    """Numbers + highlights for one day or one week (Monday-Sunday) in the workspace timezone."""
+    days = PERIOD_DAYS[period]
+    start, end = period_bounds(ws, first_day, days)
+    core = _core_numbers(db, ws.id, start, end)
+    prev_start, prev_end = period_bounds(ws, first_day - timedelta(days=days), days)
 
     inq = (ProductInquiry.workspace_id == ws.id, ProductInquiry.created_at >= start, ProductInquiry.created_at < end)
     top = db.execute(
@@ -161,14 +180,25 @@ def compute_summary(db: Session, ws: Workspace, day: date, include_live_backlog:
     ).all()
 
     data = {
-        "day": day.isoformat(),
+        "period": period,
+        "day": first_day.isoformat(),  # first day of the period
+        "end_day": (first_day + timedelta(days=days - 1)).isoformat(),
         "timezone": str(workspace_tz(ws)),
         **core,
-        "previous_day_new_conversations": prev_new,
+        "previous_period_new_conversations": _new_conversations(db, ws.id, prev_start, prev_end),
         "top_requested_products": [{"name": n, "count": c} for n, c in top],
         "out_of_stock_demand": [{"name": n, "count": c} for n, c in oos],
         "unmatched_requests": [t[:200] for t in unmatched],
     }
+    if period == "week":
+        breakdown = []
+        for i in range(days):
+            d = first_day + timedelta(days=i)
+            ds, de = day_bounds(ws, d)
+            breakdown.append({"day": d.isoformat(), "new_conversations": _new_conversations(db, ws.id, ds, de)})
+        data["daily_breakdown"] = breakdown
+        busiest = max(breakdown, key=lambda x: x["new_conversations"])
+        data["busiest_day"] = busiest["day"] if busiest["new_conversations"] else None
     if include_live_backlog:
         data["waiting_for_human_now"] = _count(
             db,
@@ -182,25 +212,37 @@ def compute_summary(db: Session, ws: Workspace, day: date, include_live_backlog:
     return data
 
 
+def compute_summary(db: Session, ws: Workspace, day: date, include_live_backlog: bool = True) -> dict:
+    return compute_period(db, ws, day, "day", include_live_backlog)
+
+
 def _plural(n: int, word: str) -> str:
     return f"{n} {word}{'' if n == 1 else 's'}"
 
 
 def highlights(d: dict) -> list[str]:
+    weekly = d.get("period") == "week"
     out: list[str] = []
     n = d["new_conversations"]
     if n == 0 and d["customer_messages"] == 0:
-        return ["No customer messages this day."]
-    prev = d.get("previous_day_new_conversations", 0)
+        return [f"No customer messages this {'week' if weekly else 'day'}."]
+    prev = d.get("previous_period_new_conversations", 0)
     trend = ""
     if prev:
         change = round((n - prev) / prev * 100)
-        trend = f" ({'+' if change >= 0 else ''}{change}% vs the day before)"
+        trend = f" ({'+' if change >= 0 else ''}{change}% vs the {'previous week' if weekly else 'day before'})"
     out.append(f"{_plural(n, 'new conversation')}{trend}.")
+    if weekly and d.get("busiest_day"):
+        busiest = date.fromisoformat(d["busiest_day"])
+        top = max(x["new_conversations"] for x in d["daily_breakdown"])
+        out.append(f"Busiest day: {busiest.strftime('%A')} ({_plural(top, 'conversation')}).")
     if d["ai_only_rate"] is not None and n:
         out.append(f"The AI assistant handled {d['ai_only_conversations']} of {n} on its own ({round(d['ai_only_rate'] * 100)}%).")
     if d["handovers"]:
         out.append(f"{_plural(d['handovers'], 'conversation')} needed a team member.")
+    if weekly and d["top_requested_products"]:
+        t = d["top_requested_products"][0]
+        out.append(f"Most asked-about product: {t['name']} ({_plural(t['count'], 'request')}).")
     for item in d["out_of_stock_demand"][:3]:
         who = "customer asked" if item["count"] == 1 else "customers asked"
         out.append(f"{item['count']} {who} for {item['name']}, which is out of stock: consider restocking.")
@@ -214,48 +256,76 @@ def highlights(d: dict) -> list[str]:
     return out
 
 
-def store_missing_summaries(db: Session, ws: Workspace, now: datetime | None = None) -> list[date]:
-    """Snapshot finished days that don't have a summary yet. Returns days created."""
-    now = now or utcnow()
+def _last_finished_start(ws: Workspace, now: datetime, period: str) -> date:
+    """First day of the most recent period that ended at least GRACE ago."""
     tz = workspace_tz(ws)
     local_now = now.astimezone(tz)
-    last_finished = local_now.date() - timedelta(days=1)
-    if local_now - datetime.combine(local_now.date(), time.min, tzinfo=tz) < GRACE:
-        last_finished -= timedelta(days=1)
-    first_day = max(last_finished - timedelta(days=MAX_BACKFILL_DAYS - 1), ws.created_at.astimezone(tz).date())
+    current_start = local_now.date() if period == "day" else week_start(local_now.date())
+    step = timedelta(days=PERIOD_DAYS[period])
+    last = current_start - step
+    started = datetime.combine(current_start, time.min, tzinfo=tz)
+    if local_now - started < GRACE:
+        last -= step
+    return last
+
+
+def store_missing_periods(db: Session, ws: Workspace, period: str, now: datetime | None = None) -> list[date]:
+    """Snapshot finished periods without a stored summary (with backfill). Caller commits."""
+    now = now or utcnow()
+    tz = workspace_tz(ws)
+    step = timedelta(days=PERIOD_DAYS[period])
+    backfill = MAX_BACKFILL_DAYS if period == "day" else MAX_BACKFILL_WEEKS
+    last = _last_finished_start(ws, now, period)
+    created_day = ws.created_at.astimezone(tz).date()
+    earliest = created_day if period == "day" else week_start(created_day)
+    first = max(last - step * (backfill - 1), earliest)
     existing = set(
         db.scalars(
-            select(DailySummary.day).where(DailySummary.workspace_id == ws.id, DailySummary.day >= first_day)
+            select(DailySummary.day).where(
+                DailySummary.workspace_id == ws.id, DailySummary.period == period, DailySummary.day >= first
+            )
         ).all()
     )
     created: list[date] = []
-    latest_data: dict = {}
-    day = first_day
-    while day <= last_finished:
-        if day not in existing:
-            latest_data = compute_summary(db, ws, day, include_live_backlog=(day == last_finished))
-            db.add(DailySummary(workspace_id=ws.id, day=day, data=latest_data, generated_at=now))
-            created.append(day)
-        day += timedelta(days=1)
+    latest: dict = {}
+    d = first
+    while d <= last:
+        if d not in existing:
+            latest = compute_period(db, ws, d, period, include_live_backlog=(d == last))
+            db.add(DailySummary(workspace_id=ws.id, period=period, day=d, data=latest, generated_at=now))
+            created.append(d)
+        d += step
     if created:
+        c = created[-1]
+        if period == "day":
+            title = f"Daily summary for {c.strftime('%a %d %b')} is ready"
+        else:
+            title = f"Weekly report for {c.strftime('%d %b')} - {(c + timedelta(days=6)).strftime('%d %b')} is ready"
         db.add(
             Notification(
                 workspace_id=ws.id,
-                type="daily_summary",
-                title=f"Daily summary for {created[-1].strftime('%a %d %b')} is ready",
-                body=" ".join(latest_data.get("highlights", [])[:2]),
+                type="daily_summary" if period == "day" else "weekly_report",
+                title=title,
+                body=" ".join(latest.get("highlights", [])[:2]),
             )
         )
+    return created
+
+
+def store_missing_summaries(db: Session, ws: Workspace, now: datetime | None = None) -> dict[str, list[date]]:
+    """Daily and weekly snapshots in one transaction. Returns the period starts created, by period."""
+    created = {"day": store_missing_periods(db, ws, "day", now), "week": store_missing_periods(db, ws, "week", now)}
+    if created["day"] or created["week"]:
         try:
             db.commit()
         except IntegrityError:
-            db.rollback()  # another worker stored it first
-            return []
+            db.rollback()  # another process stored them first
+            return {"day": [], "week": []}
     return created
 
 
 def run_once(session_factory, now: datetime | None = None) -> int:
-    """Snapshot summaries for every workspace. Returns number of summaries created."""
+    """Snapshot summaries for every workspace. Returns number of snapshots (daily + weekly) created."""
     total = 0
     with session_factory() as db:
         ids = db.scalars(select(Workspace.id)).all()
@@ -264,7 +334,7 @@ def run_once(session_factory, now: datetime | None = None) -> int:
             with session_factory() as db:
                 ws = db.get(Workspace, ws_id)
                 if ws is not None:
-                    total += len(store_missing_summaries(db, ws, now))
+                    total += sum(len(v) for v in store_missing_summaries(db, ws, now).values())
         except Exception:  # one bad workspace must not stop the others
-            log.exception("daily summary failed for workspace %s", ws_id)
+            log.exception("summary snapshot failed for workspace %s", ws_id)
     return total

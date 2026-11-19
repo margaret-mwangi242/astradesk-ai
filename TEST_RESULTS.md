@@ -1,5 +1,16 @@
 # Test Results
 
+## 2026-11-19 — session 1, weekly report (M4.2)
+- Backend: **84 passed** (`tests/test_summaries.py` now 13: adds week start, current-week live report with breakdown and
+  highlights, weekly snapshot after the week ends + notification + idempotence + daily list unaffected, weekly grace
+  period and 4-week backfill, previous-week comparison (+50%), week validation (non-Monday, future, bad input, bad
+  period, outsider). `test_run_once` now uses a fixed clock so it can't flake on Mondays.)
+- Migration `553aacb59f27`: upgrade -> downgrade -> upgrade OK (downgrade deletes weekly rows first); no drift.
+- Frontend: `tsc -b` 0 errors, `vite build` OK. Bar colour validated with the dataviz palette validator
+  (`#4b4fd8` on `#ffffff`, `#7b7ff0` on `#1b1e27`: all checks pass).
+- Smoke script: **47/47 checks passed** (adds 2: this-week report via proxy, stored weekly list).
+- Not tested: the bar strip/summary card rendered in a browser; a real Monday rollover.
+
 ## 2026-11-19 — session 1, daily summary (M4.1)
 - Backend: **78 passed** (`tests/test_summaries.py` adds 7: timezone day bounds + invalid-timezone fallback, today-so-far
   numbers and highlights, empty day, scheduler snapshot + 7-day backfill from workspace creation + idempotence +

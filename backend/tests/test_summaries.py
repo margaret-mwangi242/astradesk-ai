@@ -76,13 +76,13 @@ def test_scheduler_snapshots_finished_days_once(client, owner, db):
 
     s = db()
     ws = s.get(Workspace, ws_id)
-    created = svc.store_missing_summaries(s, ws)
+    created = svc.store_missing_summaries(s, ws)["day"]
     yesterday = svc.local_today(ws) - timedelta(days=1)
     s.close()
     assert created[-1] == yesterday and len(created) == 3  # backfilled from workspace creation day
 
     s = db()
-    assert svc.store_missing_summaries(s, s.get(Workspace, ws_id)) == []  # idempotent
+    assert svc.store_missing_summaries(s, s.get(Workspace, ws_id)) == {"day": [], "week": []}  # idempotent
     s.close()
 
     listed = client.get(f"{owner['base']}/summaries", headers=owner["headers"]).json()
@@ -109,23 +109,25 @@ def test_grace_period_after_midnight(db, owner):
     tz = svc.workspace_tz(ws)
     local_today = svc.local_today(ws)
     just_after_midnight = datetime.combine(local_today, datetime.min.time(), tzinfo=tz) + timedelta(minutes=2)
-    created = svc.store_missing_summaries(s, ws, now=just_after_midnight.astimezone(timezone.utc))
+    created = svc.store_missing_summaries(s, ws, now=just_after_midnight.astimezone(timezone.utc))["day"]
     assert created[-1] == local_today - timedelta(days=2)  # yesterday not snapshotted yet
     assert len(created) == svc.MAX_BACKFILL_DAYS
     later = just_after_midnight + timedelta(minutes=10)
-    assert svc.store_missing_summaries(s, ws, now=later.astimezone(timezone.utc)) == [local_today - timedelta(days=1)]
+    assert svc.store_missing_summaries(s, ws, now=later.astimezone(timezone.utc))["day"] == [local_today - timedelta(days=1)]
     s.close()
 
 
 def test_run_once_covers_all_workspaces(client, owner, db):
     h2, _ = register(client)
     make_workspace(client, h2, "Second Shop")
+    # Fixed clock: Thursday noon UTC, workspaces created Tuesday -> 2 finished days, no finished week.
+    now = datetime(2026, 11, 19, 12, 0, tzinfo=timezone.utc)
     s = db()
-    s.execute(update(Workspace).values(created_at=Workspace.created_at - timedelta(days=2)))
+    s.execute(update(Workspace).values(created_at=datetime(2026, 11, 17, 12, 0, tzinfo=timezone.utc)))
     s.commit()
     s.close()
-    assert svc.run_once(db) == 4  # 2 workspaces x 2 finished days
-    assert svc.run_once(db) == 0
+    assert svc.run_once(db, now=now) == 4  # 2 workspaces x 2 days
+    assert svc.run_once(db, now=now) == 0
     s = db()
     assert s.query(DailySummary).count() == 4
     s.close()
@@ -142,3 +144,95 @@ def test_summary_isolation_and_validation(client, owner):
     assert client.get(f"{owner['base']}/summaries/not-a-date", headers=owner["headers"]).status_code == 422
     future = (date.today() + timedelta(days=3)).isoformat()
     assert client.get(f"{owner['base']}/summaries/{future}", headers=owner["headers"]).status_code == 422
+
+
+# --------------------------------------------------------------------------- weekly
+
+
+def test_week_start():
+    assert svc.week_start(date(2026, 11, 19)) == date(2026, 11, 16)  # Thursday -> Monday
+    assert svc.week_start(date(2026, 11, 16)) == date(2026, 11, 16)
+    assert svc.week_start(date(2026, 11, 22)) == date(2026, 11, 16)  # Sunday
+
+
+def test_current_week_live(client, owner):
+    seed_day(client, owner)
+    w = client.get(f"{owner['base']}/summaries/week/current", headers=owner["headers"]).json()
+    assert w["period"] == "week" and w["partial"] is True and w["snapshot"] is False
+    assert len(w["daily_breakdown"]) == 7 and sum(d["new_conversations"] for d in w["daily_breakdown"]) == 5
+    assert date.fromisoformat(w["day"]).weekday() == 0
+    assert w["end_day"] == (date.fromisoformat(w["day"]) + timedelta(days=6)).isoformat()
+    text = " ".join(w["highlights"])
+    assert "Busiest day:" in text and "Most asked-about product: Leather Handbag (2 requests)" in text
+
+
+def test_weekly_snapshot_after_week_ends(client, owner, db):
+    seed_day(client, owner)
+    ws_id = UUID(owner["ws"]["id"])
+    s = db()
+    ws = s.get(Workspace, ws_id)
+    tz = svc.workspace_tz(ws)
+    today = svc.local_today(ws)
+    this_week = svc.week_start(today)
+    # Pretend it's next Monday 10:00 local: the week containing today's activity has finished.
+    next_monday = datetime.combine(this_week + timedelta(days=7), datetime.min.time(), tzinfo=tz) + timedelta(hours=10)
+    created = svc.store_missing_summaries(s, ws, now=next_monday.astimezone(timezone.utc))
+    s.close()
+    assert created["week"] == [this_week]  # nothing before the workspace's first week
+
+    listed = client.get(f"{owner['base']}/summaries", params={"period": "week"}, headers=owner["headers"]).json()
+    assert len(listed) == 1 and listed[0]["snapshot"] is True and listed[0]["period"] == "week"
+    assert listed[0]["new_conversations"] == 5 and listed[0]["busiest_day"] == today.isoformat()
+    # Daily list is unaffected by weekly rows
+    assert all(x["period"] == "day" for x in client.get(f"{owner['base']}/summaries", headers=owner["headers"]).json())
+
+    notes = [n for n in client.get(f"{owner['base']}/notifications", headers=owner["headers"]).json() if n["type"] == "weekly_report"]
+    assert len(notes) == 1 and notes[0]["title"].startswith("Weekly report for")
+
+    s = db()
+    again = svc.store_missing_summaries(s, s.get(Workspace, ws_id), now=next_monday.astimezone(timezone.utc))
+    s.close()
+    assert again["week"] == []
+
+
+def test_weekly_grace_and_backfill(db, owner):
+    s = db()
+    ws = s.get(Workspace, UUID(owner["ws"]["id"]))
+    ws.timezone = "Africa/Nairobi"
+    ws.created_at = utcnow() - timedelta(days=60)
+    s.commit()
+    tz = svc.workspace_tz(ws)
+    monday = svc.week_start(svc.local_today(ws))
+    just_after = datetime.combine(monday, datetime.min.time(), tzinfo=tz) + timedelta(minutes=2)
+    weeks = svc.store_missing_periods(s, ws, "week", now=just_after.astimezone(timezone.utc))
+    assert weeks[-1] == monday - timedelta(days=14)  # last week not snapshotted during the grace period
+    assert len(weeks) == svc.MAX_BACKFILL_WEEKS
+    s.rollback()
+    s.close()
+
+
+def test_previous_week_comparison(client, owner, db):
+    seed_day(client, owner)
+    ws_id = UUID(owner["ws"]["id"])
+    # Move 2 of the 5 conversations into last week.
+    s = db()
+    ids = [c.id for c in s.query(Conversation).filter(Conversation.workspace_id == ws_id).order_by(Conversation.created_at).limit(2)]
+    s.execute(update(Conversation).where(Conversation.id.in_(ids)).values(created_at=Conversation.created_at - timedelta(days=7)))
+    s.commit()
+    s.close()
+    w = client.get(f"{owner['base']}/summaries/week/current", headers=owner["headers"]).json()
+    assert w["new_conversations"] == 3 and w["previous_period_new_conversations"] == 2
+    assert "3 new conversations (+50% vs the previous week)." in w["highlights"]
+
+
+def test_week_validation(client, owner):
+    h = owner["headers"]
+    current = client.get(f"{owner['base']}/summaries/week/current", headers=h).json()["day"]
+    tuesday = (date.fromisoformat(current) + timedelta(days=1)).isoformat()
+    assert client.get(f"{owner['base']}/summaries/week/{tuesday}", headers=h).status_code == 422
+    future = (date.fromisoformat(current) + timedelta(days=7)).isoformat()
+    assert client.get(f"{owner['base']}/summaries/week/{future}", headers=h).status_code == 422
+    assert client.get(f"{owner['base']}/summaries/week/nope", headers=h).status_code == 422
+    assert client.get(f"{owner['base']}/summaries", params={"period": "month"}, headers=h).status_code == 422
+    outsider, _ = register(client)
+    assert client.get(f"{owner['base']}/summaries/week/current", headers=outsider).status_code == 404

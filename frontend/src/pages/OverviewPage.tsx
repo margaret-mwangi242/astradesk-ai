@@ -2,7 +2,7 @@ import { Link, useOutletContext } from "react-router-dom";
 import type { WorkspaceOutlet } from "../components/WorkspaceLayout";
 import { useResource, timeAgo } from "../hooks";
 import { useLiveEvent } from "../live";
-import { DailySummaryCard } from "../components/DailySummaryCard";
+import { SummaryCard } from "../components/SummaryCard";
 import type { Insights, Notification } from "../types";
 
 export function OverviewPage() {
@@ -18,7 +18,7 @@ export function OverviewPage() {
     <div>
       <h1>{workspace.name}</h1>
       <p className="muted">Last {data.period_days} days</p>
-      <DailySummaryCard base={base} />
+      <SummaryCard base={base} />
       <div className="stats">
         <Stat label="Conversations" value={c.total} />
         <Stat label="Handled by AI" value={c.handled_by_ai} />

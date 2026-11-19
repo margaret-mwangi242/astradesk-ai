@@ -126,3 +126,13 @@ select.assignee { width: auto; padding: 4px 8px; font-size: 13px; }
 .highlights { margin: 8px 0; padding-left: 18px; } .highlights li { margin: 4px 0; }
 .mini-stats { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); }
 .mini-stats strong { color: var(--text); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.weekbars { margin: 8px 0 12px; max-width: 420px; }
+.weekbars-plot { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; height: 90px; align-items: end; border-bottom: 1px solid var(--border); margin-top: 18px; }
+.weekbars-col { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; outline: none; cursor: default; }
+.weekbars-col:focus-visible { box-shadow: 0 0 0 2px var(--primary); border-radius: 4px; }
+.weekbars-bar { width: 60%; max-width: 28px; background: var(--primary); border-radius: 4px 4px 0 0; min-height: 0; }
+.weekbars-col:hover .weekbars-bar, .weekbars-col:focus .weekbars-bar { filter: brightness(1.1); }
+.weekbars-label { font-size: 11px; color: var(--text); margin-bottom: 2px; font-variant-numeric: tabular-nums; }
+.weekbars-tip { position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; font-size: 11px; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,.12); z-index: 2; pointer-events: none; }
+.weekbars-axis { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; font-size: 11px; color: var(--muted); text-align: center; margin-top: 4px; }

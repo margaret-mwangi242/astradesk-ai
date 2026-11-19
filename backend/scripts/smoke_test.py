@@ -132,6 +132,10 @@ sm = c.get(f"{base}/summaries/today", headers=h).json()
 print("     Summary:", " | ".join(sm["highlights"]))
 check(sm["partial"] and sm["new_conversations"] == 2 and sm["handovers"] == 1 and sm["highlights"], "today-so-far summary via proxy")
 check(c.get(f"{base}/summaries", headers=h).status_code == 200, "stored summaries list")
+wk = c.get(f"{base}/summaries/week/current", headers=h).json()
+print("     Week:", " | ".join(wk["highlights"]))
+check(wk["period"] == "week" and wk["new_conversations"] == 2 and len(wk["daily_breakdown"]) == 7, "this-week report via proxy")
+check(c.get(f"{base}/summaries", params={"period": "week"}, headers=h).status_code == 200, "stored weekly list")
 
 # --- Website widget ---------------------------------------------------------
 ch = c.post(f"{base}/channels", json={"type": "website", "name": "Smoke site"}, headers=h).json()
