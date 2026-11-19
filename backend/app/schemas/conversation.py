@@ -72,6 +72,13 @@ class MessageOut(BaseModel):
     created_at: datetime
 
 
+class AssigneeOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    full_name: str
+
+
 class ConversationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -83,6 +90,7 @@ class ConversationOut(BaseModel):
     needs_human: bool
     handover_reason: str | None
     assignee_id: UUID | None
+    assignee: AssigneeOut | None = None
     ai_intent: str | None
     last_message_at: datetime
     created_at: datetime
@@ -101,6 +109,8 @@ class AgentReply(BaseModel):
 class ConversationUpdate(BaseModel):
     status: Literal["open", "pending", "resolved", "snoozed"] | None = None
     handled_by: Literal["ai", "human"] | None = None
+    # Send null explicitly to unassign; omit to leave unchanged.
+    assignee_id: UUID | None = None
 
 
 class SimulateStart(BaseModel):

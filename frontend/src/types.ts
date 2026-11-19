@@ -30,6 +30,7 @@ export interface Message {
 export interface Conversation {
   id: string; channel: Channel; contact: Contact; status: string; handled_by: "ai" | "human";
   needs_human: boolean; handover_reason: string | null; ai_intent: string | null;
+  assignee_id: string | null; assignee: { id: string; full_name: string } | null;
   last_message_at: string; created_at: string; last_message_preview: string | null;
 }
 export interface ConversationDetail extends Conversation { messages: Message[] }
@@ -47,3 +48,12 @@ export interface Insights {
   unmatched_requests: { text: string; at: string }[];
   intents: { intent: string; count: number }[];
 }
+export interface Member {
+  id: string; user_id: string; full_name: string; email: string; role: "owner" | "admin" | "member";
+  joined_at: string; is_you: boolean;
+}
+export interface Invitation {
+  id: string; email: string; role: string; invited_by: string | null; created_at: string; expires_at: string;
+  invite_url: string | null;
+}
+export interface InvitationPreview { workspace_name: string; invited_by: string | null; email: string; role: string; expires_at: string }

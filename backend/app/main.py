@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import assistant, auth, channels, conversations, insights, products, widget, workspaces
+from app.api.routes import assistant, auth, channels, conversations, insights, products, team, widget, workspaces
 from app.core.config import settings
 
 if settings.ENVIRONMENT != "development" and settings.JWT_SECRET.startswith("dev-only"):
@@ -23,6 +23,7 @@ app.add_middleware(
 
 for r in (auth, workspaces, products, assistant, channels, conversations, insights):
     app.include_router(r.router, prefix="/api")
+app.include_router(team.router)
 app.include_router(widget.api)
 app.include_router(widget.assets)
 

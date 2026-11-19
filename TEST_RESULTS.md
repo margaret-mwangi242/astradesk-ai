@@ -1,5 +1,16 @@
 # Test Results
 
+## 2026-11-19 — session 1, team invitations (M2.3)
+- Backend: **51 passed** (`tests/test_team.py` adds 8: invite -> preview -> accept, single use, email must match + auth
+  required, invalid/revoked/expired tokens, token stored hashed, re-invite replaces pending, existing member 409,
+  full role matrix (who can invite/change/remove/leave, admin vs member permissions), outsiders get 404,
+  assignment incl. non-member rejected, explicit-null unassign, removal unassigns).
+- Migration `58d7147afd0e`: upgrade -> downgrade -> upgrade OK; `alembic check` no drift.
+- Frontend: `tsc -b` 0 errors, `vite build` OK.
+- Smoke script: **35/35 checks passed** (adds 8: invitation link, `/invite/:token` route served, preview, invitee
+  registers + accepts, members list, assign, teammate's "mine" view, member blocked from invitations).
+- Not tested: Team/Invite pages in a real browser.
+
 ## 2026-11-19 — session 1, website widget (M2.1)
 - Backend: **43 passed** (`tests/test_widget.py` adds 13: live channel + snippet, public config, visitor chat -> AI reply ->
   inbox, agent reply visible / private notes + activity hidden, incremental polling, session validation incl. cross-business

@@ -1,12 +1,17 @@
 import { FormEvent, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth";
 
 export function AuthPage({ mode }: { mode: "login" | "register" }) {
   const { login, register } = useAuth();
   const nav = useNavigate();
+  const [params] = useSearchParams();
+  // Only allow same-app relative paths as redirect targets (no open redirects).
+  const rawNext = params.get("next") || "/";
+  const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/";
+  const carry = next !== "/" ? `?next=${encodeURIComponent(next)}` : "";
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(params.get("email") || "");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -17,7 +22,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
     try {
       if (mode === "login") await login(email, password);
       else await register(name, email, password);
-      nav("/");
+      nav(next, { replace: true });
     } catch (err) { setError((err as Error).message); }
     finally { setBusy(false); }
   }
@@ -39,8 +44,8 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
         {error && <div className="error">{error}</div>}
         <button className="btn primary" disabled={busy}>{busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}</button>
         <p className="muted">
-          {mode === "login" ? <>New to AstraDesk? <Link to="/register">Create an account</Link></>
-            : <>Already have an account? <Link to="/login">Sign in</Link></>}
+          {mode === "login" ? <>New to AstraDesk? <Link to={`/register${carry}`}>Create an account</Link></>
+            : <>Already have an account? <Link to={`/login${carry}`}>Sign in</Link></>}
         </p>
       </form>
     </div>

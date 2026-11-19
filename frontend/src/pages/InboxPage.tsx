@@ -3,11 +3,12 @@ import { useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { api } from "../api";
 import type { WorkspaceOutlet } from "../components/WorkspaceLayout";
 import { timeAgo, useResource } from "../hooks";
-import type { Channel, Conversation, ConversationDetail, Message, SimulateResult } from "../types";
+import type { Channel, Conversation, ConversationDetail, Member, Message, SimulateResult } from "../types";
 
 const VIEWS = [
   ["all", "All open"],
   ["needs_human", "Needs human"],
+  ["mine", "Assigned to me"],
   ["ai", "AI handling"],
   ["human", "Team handling"],
   ["resolved", "Resolved"],
@@ -54,6 +55,7 @@ export function InboxPage() {
               {c.needs_human && c.status !== "resolved" && <span className="chip warn">needs human</span>}
               {c.status === "resolved" ? <span className="chip ok">resolved</span>
                 : <span className="chip">{c.handled_by === "ai" ? "AI" : "team"}</span>}
+              {c.assignee && <span className="chip">→ {c.assignee.full_name}</span>}
             </div>
           </button>
         ))}
@@ -78,6 +80,7 @@ export function InboxPage() {
 
 function Thread({ base, id, onChange }: { base: string; id: string; onChange: () => void }) {
   const conv = useResource<ConversationDetail>(`${base}/conversations/${id}`);
+  const members = useResource<Member[]>(`${base}/members`);
   const [text, setText] = useState("");
   const [customerText, setCustomerText] = useState("");
   const [isPrivate, setIsPrivate] = useState(false);
@@ -128,6 +131,11 @@ function Thread({ base, id, onChange }: { base: string; id: string; onChange: ()
           {c.needs_human && c.status !== "resolved" && <div className="banner warn">Needs a human: {c.handover_reason}</div>}
         </div>
         <div className="row gap-s">
+          <select className="assignee" aria-label="Assign conversation" value={c.assignee_id || ""} disabled={busy}
+            onChange={(e) => patch({ assignee_id: e.target.value || null })}>
+            <option value="">Unassigned</option>
+            {members.data?.map((m) => <option key={m.user_id} value={m.user_id}>{m.is_you ? `${m.full_name} (me)` : m.full_name}</option>)}
+          </select>
           {c.handled_by === "ai"
             ? <button className="btn small" disabled={busy} onClick={() => patch({ handled_by: "human" })}>Take over</button>
             : <button className="btn small" disabled={busy} onClick={() => patch({ handled_by: "ai" })}>Hand back to AI</button>}

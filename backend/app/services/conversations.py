@@ -17,6 +17,7 @@ from app.models import (
     ProductInquiry,
     User,
     Workspace,
+    WorkspaceMember,
 )
 from app.models._common import utcnow
 from app.services.ai.engine import ReplyEngine
@@ -182,6 +183,37 @@ def set_handler(db: Session, conv: Conversation, user: User, handled_by: str) ->
         conv.handover_reason = None
         conv.assignee_id = None
         add_activity(db, conv, f"{user.full_name} handed the conversation back to the AI assistant")
+
+
+def set_assignee(db: Session, conv: Conversation, user: User, assignee_id: UUID | None) -> None:
+    """Assign to a workspace member (validated) or unassign with None."""
+    if assignee_id == conv.assignee_id:
+        return
+    if assignee_id is None:
+        conv.assignee_id = None
+        add_activity(db, conv, f"{user.full_name} unassigned the conversation")
+        return
+    member = db.scalar(
+        select(WorkspaceMember).where(
+            WorkspaceMember.workspace_id == conv.workspace_id, WorkspaceMember.user_id == assignee_id
+        )
+    )
+    if member is None:
+        raise ValueError("Assignee is not a member of this workspace")
+    target = db.get(User, assignee_id)
+    conv.assignee_id = assignee_id
+    who = "themself" if assignee_id == user.id else target.full_name
+    add_activity(db, conv, f"{user.full_name} assigned the conversation to {who}")
+    if assignee_id != user.id:
+        db.add(
+            Notification(
+                workspace_id=conv.workspace_id,
+                type="assignment",
+                title=f"{user.full_name} assigned you a conversation with {conv.contact.name}",
+                body="",
+                conversation_id=conv.id,
+            )
+        )
 
 
 def set_status(db: Session, conv: Conversation, user: User, status: str) -> None:

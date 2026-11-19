@@ -56,6 +56,7 @@ class Conversation(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     contact: Mapped[Contact] = relationship()
+    assignee: Mapped["User | None"] = relationship()  # noqa: F821
     channel: Mapped["Channel"] = relationship()  # noqa: F821
     messages: Mapped[list["Message"]] = relationship(
         back_populates="conversation",

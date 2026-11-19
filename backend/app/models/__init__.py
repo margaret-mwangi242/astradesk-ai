@@ -6,6 +6,7 @@ from app.models.product import Product, ProductVariant
 from app.models.channel import Channel
 from app.models.conversation import Contact, Conversation, Message
 from app.models.insight import Notification, ProductInquiry
+from app.models.invitation import Invitation
 
 __all__ = [
     "User",
@@ -20,4 +21,5 @@ __all__ = [
     "Message",
     "ProductInquiry",
     "Notification",
+    "Invitation",
 ]

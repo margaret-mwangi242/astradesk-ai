@@ -85,5 +85,22 @@ c.post(f"{base}/conversations/{wconv['id']}/messages", json={"content": "Hello O
 polled = visitor.get(f"{wapi}/messages", headers=sess).json()["messages"]
 check(polled[-1] == {**polled[-1], "role": "agent", "content": "Hello Otieno, Jane here."}, "visitor receives team reply by polling")
 
+# --- Team invitations & assignment -------------------------------------------
+mate_email = f"mate-{uuid.uuid4().hex[:8]}@example.com"
+inv = c.post(f"{base}/invitations", json={"email": mate_email, "role": "member"}, headers=h).json()
+check(inv["invite_url"].startswith("http") and "/invite/" in inv["invite_url"], "create invitation link")
+itoken = inv["invite_url"].rsplit("/invite/", 1)[1]
+check(c.get(f"/invite/{itoken}").status_code == 200, "dashboard serves invite page route")
+check(c.get(f"/api/invitations/{itoken}").json()["workspace_name"] == "Smoke Boutique", "invitation preview (no auth)")
+mr = c.post("/api/auth/register", json={"full_name": "Mate Smoke", "email": mate_email, "password": "smoke-test-password-2"}).json()
+mh = {"Authorization": f"Bearer {mr['access_token']}"}
+check(c.post(f"/api/invitations/{itoken}/accept", headers=mh).json()["role"] == "member", "invitee accepts")
+check(len(c.get(f"{base}/members", headers=mh).json()) == 2, "team has two members")
+a = c.patch(f"{base}/conversations/{cid}", json={"assignee_id": mr["user"]["id"]}, headers=h).json()
+check(a["assignee"]["full_name"] == "Mate Smoke", "assign conversation to teammate")
+c.patch(f"{base}/conversations/{cid}", json={"status": "open"}, headers=h)  # was resolved above
+check([x["id"] for x in c.get(f"{base}/conversations?view=mine", headers=mh).json()] == [cid], "teammate sees it under 'mine'")
+check(c.get(f"{base}/invitations", headers=mh).status_code == 403, "member cannot manage invitations")
+
 check(c.delete(base, headers=h).status_code == 204, "cleanup workspace")
 print("ALL SMOKE CHECKS PASSED")

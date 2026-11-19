@@ -1,6 +1,6 @@
 # Implementation Progress
 
-_Last updated: 2026-11-19 (session 1). Milestone 1 committed as `ed7d4b5` on `feature/milestone-1-core`; website widget work is uncommitted._
+_Last updated: 2026-11-19 (session 1). Branch `feature/milestone-1-core`: M1 = `ed7d4b5`, website widget = `97fb36e`; team invitations (M2.3) are uncommitted._
 
 ## Status: Milestone 1 complete and verified; Milestone 2 started
 A business owner can register, create one or more workspaces, build/approve a catalogue, configure the AI
@@ -12,7 +12,7 @@ assistant, run fictional customer conversations, and manage them in the unified 
 |---|---|
 | Config / security | `core/config.py` (settings), `core/security.py` (Argon2, JWT), `core/ratelimit.py` (login limiter) |
 | Models | `models/`: users, workspaces (+description), workspace_members, assistants (+tone, greeting, fallback, policies, auto-reply, handover keywords), products, product_variants, channels, contacts, conversations, messages, product_inquiries, notifications |
-| Migrations | `c816a8133d38` (original) -> `d6596bc77ad5` (catalogue/inbox/AI) -> `34284ce00441` (widget token) |
+| Migrations | `c816a8133d38` (original) -> `d6596bc77ad5` (catalogue/inbox/AI) -> `34284ce00441` (widget token) -> `58d7147afd0e` (invitations) |
 | Tenancy | `api/deps.py`: `CurrentUser`, `WorkspaceCtx`, `get_scoped`, role checks |
 | Routes (`/api/...`) | `auth`, `workspaces`, `workspaces/{id}/products` (+`/approve`, `/mock-import`), `/assistant`, `/channels`, `/conversations` (+`/simulate`, `/{id}/simulate`, `/{id}/messages`), `/insights`, `/notifications` |
 | AI | `services/ai/engine.py` (grounded planner), `services/ai/providers.py` (local default, optional Gemini) |
@@ -37,6 +37,17 @@ channels, disconnect/reconnect).
   - `/widget/demo?token=...` is a labelled fictional store page for testing.
   - Dashboard Channels page: embed code + copy, open test page, allowed websites, regenerate code.
   - Migration `34284ce00441` adds `channels.public_token` (unique).
+- DONE M2.3 Team invitations and assignment (`api/routes/team.py`, `models/invitation.py`):
+  - Members list (any member), role change admin<->member (owner only; owner role fixed), remove (admin+ removes lower
+    roles; anyone but the owner can leave; their conversations are unassigned).
+  - Invitations: admin+, can only grant a role below your own; random token shown once as a link
+    (`FRONTEND_BASE_URL/invite/{token}`), stored as SHA-256, 7-day expiry, single use, re-invite revokes the previous
+    one, accept requires a signed-in user with the invited email. Unauthenticated preview endpoint.
+  - No email is sent (no email provider configured); the owner copies the link. See BLOCKERS.md.
+  - Assignment: `PATCH conversation {assignee_id}` (must be a member; `null` unassigns), activity message, "assignment"
+    notification to the assignee, inbox view `mine`, assignee shown in list and thread.
+  - Frontend: Team page, `/invite/:token` page (works signed in/out; safe `?next=` redirect after login/register,
+    email prefilled), "Assigned to me" tab and assignee picker in the inbox.
 - DONE M2.2 Login rate limiting: 10 failed attempts per IP+email per 15 min returns 429 (`core/ratelimit.py`; in-memory, single process only).
 
 ## Decisions worth knowing
@@ -55,14 +66,16 @@ channels, disconnect/reconnect).
 - The widget's browser JS (`frame.js`, `loader.js`) passed `node --check` and its HTTP API is covered by tests and the
   smoke script, but it has not been exercised in a real browser this session.
 - Rate limits are per process (in-memory) and use the direct client IP; behind a proxy run uvicorn with `--proxy-headers`.
-- No team invitations, live updates (polling every 10-15s), mobile app, scheduled reports.
+- Invitation tokens travel in the URL path, so they can appear in server access logs and browser history; they are
+  single-use and expire in 7 days. Consider POST-based token exchange if logs are shipped anywhere.
+- No live updates (polling every 10-15s), mobile app, scheduled reports.
 - The UI has been verified by typecheck, production build and the HTTP smoke test through the dev proxy, **not** by
   clicking through it in a browser in this session.
 - Product matching is keyword-based (stemming, colour/size extraction); synonyms ("trousers" vs "jeans") are not handled; owners should add tags.
 
 ## Exact next steps
 1. Open the widget test page in a browser and confirm the chat bubble, AI reply and team reply polling work.
-2. M2.3 Team invites + assignment to a specific member.
+2. Click through the Team page and an invite link in a browser (second browser profile for the invitee).
 3. M2.4 Replace polling with SSE (dashboard + widget).
 4. Move rate limiters to a shared store before running multiple workers.
 5. M2.5 CSV catalogue import.

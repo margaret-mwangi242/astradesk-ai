@@ -8,4 +8,5 @@
 | 4 | No Gemini API key configured | LLM rephrasing unavailable | Owner sets `AI_PROVIDER=gemini` + `GEMINI_API_KEY` (free tier, subject to limits) | Deterministic grounded engine (default) |
 | 5 | No public deployment (by instruction) | Webhooks from platforms cannot reach the app | Permission + hosting decision | Local only |
 | 6 | DB role `astradesk_user` has no CREATEDB | Can't create a separate test database | Optional: `CREATE DATABASE astradesk_test` as postgres | Tests use schema `astradesk_test` |
+| 8 | No email provider (SMTP / transactional email service) configured | Invitations and future daily reports can't be emailed | Choose a provider + credentials (owner decision; may cost money) | Invitation link shown once in the dashboard for the owner to share |
 | 7 | Windows `backend/.venv` is a broken WSL copy | Can't run with it on Windows | Recreate, or run from WSL | `backend/.venv-win` |

@@ -29,6 +29,7 @@ def load_conversation(db: Session, workspace_id: UUID, conversation_id: UUID) ->
             selectinload(Conversation.messages),
             selectinload(Conversation.contact),
             selectinload(Conversation.channel),
+            selectinload(Conversation.assignee),
         )
         .where(Conversation.id == conversation_id, Conversation.workspace_id == workspace_id)
     )
@@ -45,13 +46,17 @@ def detail(conv: Conversation) -> ConversationDetail:
 def list_conversations(
     ctx: WorkspaceCtx,
     db: DbSession,
-    view: Literal["all", "needs_human", "ai", "human", "resolved"] = "all",
+    view: Literal["all", "needs_human", "ai", "human", "resolved", "mine"] = "all",
     channel_id: UUID | None = None,
     limit: int = Query(default=100, ge=1, le=500),
 ):
     stmt = (
         select(Conversation)
-        .options(selectinload(Conversation.contact), selectinload(Conversation.channel))
+        .options(
+            selectinload(Conversation.contact),
+            selectinload(Conversation.channel),
+            selectinload(Conversation.assignee),
+        )
         .where(Conversation.workspace_id == ctx.id)
         .order_by(Conversation.last_message_at.desc())
         .limit(limit)
@@ -64,6 +69,8 @@ def list_conversations(
         stmt = stmt.where(Conversation.handled_by == "human", Conversation.status != "resolved")
     elif view == "resolved":
         stmt = stmt.where(Conversation.status == "resolved")
+    elif view == "mine":
+        stmt = stmt.where(Conversation.assignee_id == ctx.user.id, Conversation.status != "resolved")
     if channel_id:
         stmt = stmt.where(Conversation.channel_id == channel_id)
     convs = db.scalars(stmt).all()
@@ -105,6 +112,11 @@ def update_conversation(conversation_id: UUID, payload: ConversationUpdate, ctx:
         svc.set_handler(db, conv, ctx.user, payload.handled_by)
     if payload.status is not None:
         svc.set_status(db, conv, ctx.user, payload.status)
+    if "assignee_id" in payload.model_fields_set:
+        try:
+            svc.set_assignee(db, conv, ctx.user, payload.assignee_id)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
     db.commit()
     db.expire_all()
     return detail(load_conversation(db, ctx.id, conversation_id))

@@ -35,6 +35,7 @@ export function WorkspaceLayout() {
           <NavLink to="products">Catalogue</NavLink>
           <NavLink to="assistant">AI assistant</NavLink>
           <NavLink to="channels">Channels</NavLink>
+          <NavLink to="team">Team</NavLink>
         </nav>
         <div className="sidebar-foot">
           <span className="muted">{user?.full_name}</span>
