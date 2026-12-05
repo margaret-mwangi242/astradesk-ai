@@ -1,6 +1,6 @@
 # Implementation Progress
 
-_Last updated: 2026-11-19 (session 1). Branch `feature/milestone-1-core`: M1 = `ed7d4b5`, widget = `97fb36e`, team = `dc6b639`, live = `d489f01`, CSV = `3a2e157`, daily summary = `f3403a8`, weekly = `acfea8b`, settings = `84e24d6`, WhatsApp = `496677f`; WhatsApp templates (M3.2) are uncommitted._
+_Last updated: 2026-11-19 (session 1). Branch `feature/milestone-1-core`: M1 = `ed7d4b5`, widget = `97fb36e`, team = `dc6b639`, live = `d489f01`, CSV = `3a2e157`, daily summary = `f3403a8`, weekly = `acfea8b`, settings = `84e24d6`, WhatsApp = `496677f`, templates = `4dd56ef`; catalogue suggestions (M5.1) are uncommitted._
 
 ## Status: Milestone 1 complete and verified; Milestone 2 started
 A business owner can register, create one or more workspaces, build/approve a catalogue, configure the AI
@@ -12,7 +12,7 @@ assistant, run fictional customer conversations, and manage them in the unified 
 |---|---|
 | Config / security | `core/config.py` (settings), `core/security.py` (Argon2, JWT), `core/ratelimit.py` (login limiter) |
 | Models | `models/`: users, workspaces (+description), workspace_members, assistants (+tone, greeting, fallback, policies, auto-reply, handover keywords), products, product_variants, channels, contacts, conversations, messages, product_inquiries, notifications |
-| Migrations | `c816a8133d38` (original) -> `d6596bc77ad5` (catalogue/inbox/AI) -> `34284ce00441` (widget token) -> `58d7147afd0e` (invitations) -> `0103669504c9` (daily summaries) -> `553aacb59f27` (summary `period`, weekly) -> `df6183e487bd` (workspace report settings) -> `4376020f27de` (external ids, delivery status) -> `c3a5eb3cfc0f` (whatsapp_templates) |
+| Migrations | `c816a8133d38` (original) -> `d6596bc77ad5` (catalogue/inbox/AI) -> `34284ce00441` (widget token) -> `58d7147afd0e` (invitations) -> `0103669504c9` (daily summaries) -> `553aacb59f27` (summary `period`, weekly) -> `df6183e487bd` (workspace report settings) -> `4376020f27de` (external ids, delivery status) -> `c3a5eb3cfc0f` (whatsapp_templates) -> `9d998c1bb8c7` (product_suggestions) |
 | Tenancy | `api/deps.py`: `CurrentUser`, `WorkspaceCtx`, `get_scoped`, role checks |
 | Routes (`/api/...`) | `auth`, `workspaces`, `workspaces/{id}/products` (+`/approve`, `/mock-import`), `/assistant`, `/channels`, `/conversations` (+`/simulate`, `/{id}/simulate`, `/{id}/messages`), `/insights`, `/notifications` |
 | AI | `services/ai/engine.py` (grounded planner), `services/ai/providers.py` (local default, optional Gemini) |
@@ -58,6 +58,21 @@ channels, disconnect/reconnect).
     template table with "usable here" reasons, and "Message a customer first" with opt-in confirmation.
   - Pricing note (Meta, checked 2026-11-19): template messages charged per delivery; service replies free only up to
     1,000/number/month from 1 Oct 2026 - documented in docs/WHATSAPP_SETUP.md and shown in the UI.
+
+## Milestone 5 progress
+- DONE M5.1 Catalogue suggestions (`services/product_suggestions.py`, `api/routes/suggestions.py`, `models/suggestion.py`):
+  - Owner-approved only; fields limited to category, tags (search words, added), description (only when empty).
+    Price, stock, colours and sizes are never suggested.
+  - Rules (offline, free): category from name words (prefers the workspace's existing categories); search-word tags
+    from curated synonym groups + broader terms incl. common Swahili shopping words (suruali, gauni, viatu, mkoba);
+    description drafts from the product's own name/category/colours/sizes.
+  - Learning from customers: unmatched product requests from the last 90 days whose words are synonyms of a product's
+    words become a "customer_requests" tag suggestion with counts (closes the "trousers vs jeans" gap).
+  - Optional LLM rewrite of description drafts (`get_description_rewriter`, Gemini only if configured); rejected unless
+    it adds no numbers/colours; failures fall back to the draft.
+  - Regeneration replaces pending suggestions; dismissed ones are remembered; accept may be edited; 409 if the field
+    was filled meanwhile or the suggestion was already decided. Router registered before products (path precedence).
+  - Catalogue page: Suggestions panel (find, accept / edit / dismiss, tag chips removable, source labels).
 
 ## Milestone 4 progress
 - DONE M4.1 Daily summary (`services/summaries.py`, `api/routes/summaries.py`, `models/summary.py`):
@@ -172,6 +187,6 @@ channels, disconnect/reconnect).
 5. After the first local midnight (and the first Monday), confirm the daily/weekly alerts appear for a real workspace.
 6. Look at the weekly bar strip and the Settings page in a browser (light + dark) - not visually checked yet.
 7. When Meta credentials + a public HTTPS URL exist: follow docs/WHATSAPP_SETUP.md and test with Meta's test number.
-8. Remaining unblocked work: M5 catalogue intelligence, M6 mobile app, template media headers. Everything else is
-   blocked (see BLOCKERS.md). Real template testing needs approved templates in Meta's WhatsApp Manager.
+8. Remaining unblocked work: M6 mobile app, template media headers, more synonym data (per-workspace custom
+   synonyms). Everything else is blocked (see BLOCKERS.md). Real template testing needs approved Meta templates.
 9. Move rate limiters and the event bus to shared infrastructure before running multiple workers.

@@ -46,8 +46,9 @@ Evaluate Chatwoot as an alternative channel layer (self-host + its API/webhooks)
 DONE: daily summary (in-app, scheduled snapshots + live "today so far"). DONE: weekly report (in-app); per-business report toggles + Settings page. TODO: email delivery (blocked), push notifications to mobile, unanswered-question → FAQ suggestions.
 
 ### M5 — Catalogue intelligence
-Extract products from connected sources (captions/images) into drafts; sync price/stock changes; LLM-assisted
-missing-field suggestions (always owner-approved).
+DONE: owner-approved suggestions for category, search words (incl. learned from unmatched customer requests) and
+description drafts (rules; optional guarded LLM rewrite). TODO: extract products from connected sources
+(captions/images) into drafts; automatic price/stock sync.
 
 ### M6 — Mobile app
 React Native / Expo app reusing the same API: inbox, take over, notifications.

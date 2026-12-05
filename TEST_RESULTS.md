@@ -1,5 +1,18 @@
 # Test Results
 
+## 2026-11-19 — session 1, catalogue suggestions (M5.1)
+- Backend: **125 passed** (`tests/test_suggestions.py` adds 11: category rules incl. existing categories and never
+  overwriting, synonym tags exclude colours/existing words, description drafts from facts only, faithfulness guard
+  (new number / new colour rejected), generate -> accept / accept edited / dismiss (only descriptive fields; dismissed
+  not regenerated; decided -> 409; product status untouched), conflict when the field was filled meanwhile, validation
+  + workspace isolation, **customer-request loop** ("trousers" unmatched twice -> suggestion with counts -> accept ->
+  the AI now answers with the jeans and no handover), LLM rewrite accepted / rejected / failing.)
+- Migration `9d998c1bb8c7`: upgrade -> downgrade -> upgrade OK; no drift.
+- Frontend: `tsc -b` 0 errors, `vite build` OK.
+- Smoke: **53/53** (adds 3: unmatched "trousers" via proxy, suggestion from that request, AI answers after accepting:
+  "Yes! We have Black Skinny Jeans for KSh 1,500 ..."). Summary/week counts in the smoke script updated accordingly.
+- Not tested: the Suggestions panel in a browser; the Gemini rewrite against the real API (no key).
+
 ## 2026-11-19 — session 1, WhatsApp templates (M3.2)
 - Backend: **114 passed** (`tests/test_wa_templates.py` adds 10: analysis (positional ordering, named params with
   examples, unsupported reasons incl. variable URL button and authentication), sync with pagination + removal of deleted

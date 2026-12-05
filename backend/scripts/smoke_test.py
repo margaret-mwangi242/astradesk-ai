@@ -127,14 +127,26 @@ c.post(f"{base}/products/{bag['id']}/approve", headers=h)
 r = c.post(f"{base}/conversations/simulate", json={"content": "Do you have a leather handbag?"}, headers=h).json()
 check("Leather Handbag" in r["ai_reply"]["content"] and "3,500" in r["ai_reply"]["content"], "AI answers from approved CSV product")
 
+# --- Catalogue suggestions (learn from an unmatched customer word) -----------
+miss = c.post(f"{base}/conversations/simulate", json={"content": "Do you sell trousers?"}, headers=h).json()
+check("Jeans" not in miss["ai_reply"]["content"], "unmatched request before suggestions")
+c.post(f"{base}/products/suggestions/generate", headers=h)
+sug = c.get(f"{base}/products/suggestions", headers=h).json()
+req = [x for x in sug if x["source"] == "customer_requests" and "trousers" in x["value"]]
+check(len(req) >= 1, "suggestion created from the customer's word 'trousers'")
+c.post(f"{base}/products/suggestions/{req[0]['id']}/accept", json={}, headers=h)
+hit = c.post(f"{base}/conversations/simulate", json={"content": "Do you sell trousers?"}, headers=h).json()
+print("     After accepting:", hit["ai_reply"]["content"])
+check("Jeans" in hit["ai_reply"]["content"], "AI answers 'trousers' after the owner accepts the suggestion")
+
 # --- Daily summary ---------------------------------------------------------
 sm = c.get(f"{base}/summaries/today", headers=h).json()
 print("     Summary:", " | ".join(sm["highlights"]))
-check(sm["partial"] and sm["new_conversations"] == 2 and sm["handovers"] == 1 and sm["highlights"], "today-so-far summary via proxy")
+check(sm["partial"] and sm["new_conversations"] == 4 and sm["handovers"] == 2 and sm["highlights"], "today-so-far summary via proxy")
 check(c.get(f"{base}/summaries", headers=h).status_code == 200, "stored summaries list")
 wk = c.get(f"{base}/summaries/week/current", headers=h).json()
 print("     Week:", " | ".join(wk["highlights"]))
-check(wk["period"] == "week" and wk["new_conversations"] == 2 and len(wk["daily_breakdown"]) == 7, "this-week report via proxy")
+check(wk["period"] == "week" and wk["new_conversations"] == 4 and len(wk["daily_breakdown"]) == 7, "this-week report via proxy")
 check(c.get(f"{base}/summaries", params={"period": "week"}, headers=h).status_code == 200, "stored weekly list")
 
 # --- Business settings -------------------------------------------------------

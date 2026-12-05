@@ -77,3 +77,29 @@ def get_provider():
     if settings.AI_PROVIDER == "gemini" and settings.GEMINI_API_KEY:
         return GeminiProvider(settings.GEMINI_API_KEY, settings.GEMINI_MODEL)
     return LocalProvider()
+
+
+def get_description_rewriter():
+    """Return `rewrite(product, draft) -> str` when an LLM is configured, else None (local drafts are used as-is).
+
+    The caller validates the output (no new numbers or colours) before suggesting it.
+    """
+    if not (settings.AI_PROVIDER == "gemini" and settings.GEMINI_API_KEY):
+        return None
+
+    def rewrite(product, draft: str) -> str:
+        prompt = (
+            "Rewrite this product description for an online shop in one or two friendly sentences. "
+            "Use ONLY the facts given; do not add materials, prices, sizes, colours, quantities or claims.\n\n"
+            f"FACTS: {draft}"
+        )
+        resp = httpx.post(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{settings.GEMINI_MODEL}:generateContent",
+            headers={"x-goog-api-key": settings.GEMINI_API_KEY},
+            json={"contents": [{"parts": [{"text": prompt}]}]},
+            timeout=15,
+        )
+        resp.raise_for_status()
+        return resp.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
+
+    return rewrite

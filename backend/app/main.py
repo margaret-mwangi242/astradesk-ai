@@ -15,6 +15,7 @@ from app.api.routes import (
     events,
     insights,
     products,
+    suggestions,
     summaries,
     team,
     wa_templates,
@@ -72,7 +73,7 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 
-for r in (auth, workspaces, products, assistant, channels, conversations, insights, summaries):
+for r in (auth, workspaces, suggestions, products, assistant, channels, conversations, insights, summaries):
     app.include_router(r.router, prefix="/api")
 app.include_router(team.router)
 app.include_router(webhooks.router)

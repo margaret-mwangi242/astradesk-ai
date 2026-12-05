@@ -4,6 +4,7 @@ import { api } from "../api";
 import type { WorkspaceOutlet } from "../components/WorkspaceLayout";
 import { formatMoney, useResource } from "../hooks";
 import { CsvImport } from "../components/CsvImport";
+import { SuggestionsPanel } from "../components/SuggestionsPanel";
 import type { Product, Variant } from "../types";
 
 type Draft = {
@@ -78,6 +79,8 @@ export function ProductsPage() {
         </tbody>
       </table>
       {products.data?.length === 0 && <p className="muted">No products yet.</p>}
+
+      <SuggestionsPanel base={base} onApplied={() => products.reload()} />
 
       {importing && (
         <CsvImport base={base} currency={workspace.currency} onClose={() => setImporting(false)} onDone={() => products.reload()} />

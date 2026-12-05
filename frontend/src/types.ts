@@ -83,3 +83,8 @@ export interface WaTemplate {
   parameters: { part: "header" | "body"; key: string; example: string }[];
   supported: boolean; unsupported_reason: string | null; synced_at: string; sendable: boolean; not_sendable_reason: string | null;
 }
+export interface Suggestion {
+  id: string; product_id: string; product_name: string; field: "category" | "tags" | "description";
+  current: string | string[] | null; value: string | string[]; reason: string;
+  source: "rules" | "customer_requests" | "llm"; status: string;
+}
